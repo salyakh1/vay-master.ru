@@ -38,6 +38,7 @@ import {
   type LucideIcon,
 } from '@/components/icons'
 import { isProActive } from '@/lib/masterAccess'
+import { PROBLEM_EXAMPLES, catalogQueryForProblem } from '@/lib/problem-query'
 import StoriesCircle from '@/components/StoriesCircle'
 import CompactPageBanner from '@/components/CompactPageBanner'
 
@@ -232,7 +233,7 @@ export default function HomeClient({
   const suggestAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    const q = searchQ.trim()
+    const q = catalogQueryForProblem(searchQ)
     if (q.length < 2) {
       setSuggestions([])
       setShowSuggestions(false)
@@ -383,7 +384,8 @@ export default function HomeClient({
           и продавцы — в одном месте
         </p>
 
-        <div className="relative mb-3.5" ref={searchWrapperRef}>
+        <p className="text-[11px] font-semibold text-[#888] mb-1.5">Какая проблема</p>
+        <div className="relative mb-2.5" ref={searchWrapperRef}>
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -398,7 +400,7 @@ export default function HomeClient({
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               onFocus={() => searchQ.trim().length >= 2 && setShowSuggestions(true)}
-              placeholder="Мастер, услуга или товар..."
+              placeholder="Например: течёт кран"
               autoComplete="off"
               className="flex-1 bg-transparent text-[13px] text-[#111] placeholder:text-[#aaa] outline-none min-w-0"
             />
@@ -463,6 +465,18 @@ export default function HomeClient({
               )}
             </div>
           )}
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-3">
+          {PROBLEM_EXAMPLES.map((item) => (
+            <Link
+              key={item.label}
+              href={`/search?q=${encodeURIComponent(item.label)}`}
+              className="flex-shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium border border-[#eee] bg-[#f5f5f7] text-[#444] whitespace-nowrap"
+            >
+              {item.label}
+            </Link>
+          ))}
         </div>
 
         <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">

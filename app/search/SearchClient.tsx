@@ -29,6 +29,7 @@ import StoriesCircle from '@/components/StoriesCircle'
 import RadiusSetupBanner from '@/components/RadiusSetupBanner'
 import { getProductCategoriesForSpecializations, getProductCategoriesForMasterSubcategorySlugs, getProductCategoriesForCategorySlugs } from '@/lib/specialization-product-mapping'
 import { trackFunnel } from '@/lib/track-funnel'
+import { PROBLEM_EXAMPLES, catalogQueryForProblem } from '@/lib/problem-query'
 
 const RadiusPickerModal = dynamic(() => import('@/components/RadiusPickerModal'), { ssr: false })
 
@@ -155,7 +156,7 @@ function SearchContent({
 
   // Подсказки при вводе: 1 категория/подкатегория + 3 услуги (кровел → Кровельные работы + услуги)
   useEffect(() => {
-    const q = query.trim()
+    const q = catalogQueryForProblem(query)
     if (q.length < 2) {
       setSearchSuggestions([])
       setShowSearchSuggestions(false)
@@ -337,7 +338,7 @@ function SearchContent({
         const result = await fetchMastersPage({
           page: pageNum,
           limit: LIST_PAGE_SIZE,
-          q: query,
+          q: catalogQueryForProblem(query) || undefined,
           city: cityFilter.trim() || undefined,
           category: selectedCategory || undefined,
           subcategory: selectedSubcategory || undefined,
@@ -377,12 +378,12 @@ function SearchContent({
   useEffect(() => {
     if (showFiltersModal || !readyToSearch) return
     // Первая отрисовка уже с SSR — не дёргаем API, пока нет координат/смены фильтров
-    if (ssrHydratedRef.current && !hasCoords) {
+    if (ssrHydratedRef.current && !hasCoords && !query.trim()) {
       ssrHydratedRef.current = false
       return
     }
     void loadList(1, true)
-  }, [showFiltersModal, readyToSearch, loadList, hasCoords])
+  }, [showFiltersModal, readyToSearch, loadList, hasCoords, query])
 
   useEffect(() => {
     const t = setTimeout(() => fetchStories(), 800)
@@ -461,7 +462,7 @@ function SearchContent({
   const chipCategories = categoriesForFilter.slice(0, 6)
 
   const scrollerFilters = {
-    q: query || undefined,
+    q: catalogQueryForProblem(query) || undefined,
     city: cityFilter.trim() || undefined,
     category: selectedCategory || undefined,
     subcategory: selectedSubcategory || undefined,
@@ -478,7 +479,8 @@ function SearchContent({
 
       {/* Шапка поиска */}
       <div className="bg-white px-3.5 pt-2.5 pb-2.5 border-b border-[#f0f0f0]">
-        <form onSubmit={handleSearch} className="flex items-center gap-2 mb-2.5">
+        <p className="text-[11px] font-semibold text-[#888] mb-1.5 pl-8">Какая проблема</p>
+        <form onSubmit={handleSearch} className="flex items-center gap-2 mb-2">
           <button
             type="button"
             onClick={() => router.push('/')}
@@ -495,7 +497,7 @@ function SearchContent({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onFocus={() => query.trim().length >= 2 && searchSuggestions.length > 0 && setShowSearchSuggestions(true)}
-                placeholder="Электрик, сантехник..."
+                placeholder="Например: течёт кран"
                 className="flex-1 bg-transparent text-xs text-[#111] placeholder:text-[#bbb] outline-none min-w-0"
                 autoComplete="off"
               />
@@ -535,6 +537,26 @@ function SearchContent({
             Фильтр{hasActiveFilters ? ' •' : ''}
           </button>
         </form>
+
+        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-2">
+          {PROBLEM_EXAMPLES.map((item) => {
+            const on = query.trim().toLowerCase() === item.label.toLowerCase()
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => setQuery(on ? '' : item.label)}
+                className={`flex-shrink-0 rounded-full px-3 py-1.5 text-[10px] font-medium border whitespace-nowrap ${
+                  on
+                    ? 'bg-[#fff1f2] border-brand-accent text-brand-accent font-bold'
+                    : 'bg-white border-[#eee] text-[#555]'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
 
         <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
           <button
