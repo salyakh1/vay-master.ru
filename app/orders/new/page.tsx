@@ -1,684 +1,443 @@
 'use client'
 
-import { useState, useRef, useEffect, Suspense } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { ArrowLeft, Camera, Check, MapPin, X } from 'lucide-react'
 import { useAuth } from '@/app/providers'
 import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
-import { ArrowLeft, Image as ImageIcon, X } from '@/components/icons'
-import FilterIcon from '@/components/catalog/FilterIcon'
-import { iconPathFromSuggestion } from '@/lib/catalog-icons'
-import Link from 'next/link'
 import OrderPaymentModal from '@/components/OrderPaymentModal'
-import OrderLocationPicker from '@/components/OrderLocationPicker'
+import OrderPicker, { useOrderTree } from '@/components/orders/OrderPicker'
 import {
   MIN_ORDER_DESCRIPTION_LENGTH,
   MIN_ORDER_TITLE_LENGTH,
   validateOrderFields,
 } from '@/lib/order-validation'
+import {
+  initialSelection,
+  MAX_ORDER_PHOTOS,
+  orderBudget,
+  orderSelection,
+  type Selection,
+} from '@/lib/order-catalog'
 import { trackFunnel } from '@/lib/track-funnel'
 import { loginUrl } from '@/lib/guest-access'
 import { PLANNER_ORDER_STORAGE_KEY } from '@/components/planner/planner-estimate'
+import '../orders.css'
 
-const MIN_DESCRIPTION_LENGTH = MIN_ORDER_DESCRIPTION_LENGTH
-
-const TITLE_EXAMPLES = [
-  'Ремонт кухни под ключ',
-  'Замена смесителя в ванной',
-  'Установка розеток в комнате',
-  'Поклейка обоев в спальне',
-]
-
-const DESCRIPTION_HINTS = [
-  'Что нужно сделать и в каком объёме',
-  'Адрес или район (если ещё не указали на карте)',
-  'Желаемые сроки и примерный бюджет',
-  'Есть ли материалы или нужна закупка',
-]
-
-type OrderPaymentSettings = {
+type Settings = {
   paymentOrderPublicationEnabled: boolean
   orderPublicationPriceRub: number
   tinkoffReady: boolean
 }
 
+function Preview({ file, remove, index }: { file: File; remove: () => void; index: number }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const src = URL.createObjectURL(file)
+    setUrl(src)
+    return () => URL.revokeObjectURL(src)
+  }, [file])
+  return (
+    <div className="vo-photo">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {url && <img src={url} alt={`Фото ${index + 1}`} />}
+      <button type="button" onClick={remove} aria-label={`Удалить фото ${index + 1}`}>
+        <X size={17} />
+      </button>
+    </div>
+  )
+}
+
 function NewOrderForm() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const { user, loading: authLoading } = useAuth()
-  const masterId = searchParams.get('master')
-  const prefilledTitle = searchParams.get('title') ?? searchParams.get('q') ?? ''
-  const prefilledService = searchParams.get('service') ?? ''
-  const prefilledDomain = searchParams.get('domain') ?? ''
-
-  const [title, setTitle] = useState(prefilledTitle)
-  const [description, setDescription] = useState(searchParams.get('q') ?? '')
-  const [category, setCategory] = useState('')
-  const [selectedServiceId, setSelectedServiceId] = useState(prefilledService)
-  const [selectedServiceLabel, setSelectedServiceLabel] = useState('')
-  const [orderDomain, setOrderDomain] = useState(prefilledDomain)
-  const [orderSuggestions, setOrderSuggestions] = useState<Array<{ id: string; name: string; path?: string; type: string; category_id?: string | null; subcategory_id?: string | null; service_id?: string | null; domain?: string | null; label?: string }>>([])
-  const [orderClarify, setOrderClarify] = useState(false)
-  const [matchPreview, setMatchPreview] = useState<{ total: number; names: string[] } | null>(null)
-  const [floorHint, setFloorHint] = useState(false)
-  const [location, setLocation] = useState<{ city: string; address: string } | null>(null)
+  const params = useSearchParams()
+  const { user, loading } = useAuth()
+  const master = params.get('master')
+  const seed = params.get('title') || params.get('q') || params.get('problem') || ''
+  const [title, setTitle] = useState(seed)
+  const [description, setDescription] = useState('')
+  const catalog = useOrderTree()
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const value = selection ?? initialSelection(catalog.tree, params.get('category'), params.get('subcategory'))
+  const { category, subcategory } = orderSelection(catalog.tree, value)
+  const [city, setCity] = useState('')
+  const [address, setAddress] = useState('')
   const [budget, setBudget] = useState('')
   const [files, setFiles] = useState<File[]>([])
+  const [warning, warn] = useState('')
+  const [error, fail] = useState('')
   const [saving, setSaving] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const [showPaymentModal, setShowPaymentModal] = useState(false)
-  const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string }>>([])
-  const [loadingCategories, setLoadingCategories] = useState(true)
-  const [paymentSettings, setPaymentSettings] = useState<OrderPaymentSettings>({
-    paymentOrderPublicationEnabled: true,
-    orderPublicationPriceRub: 200,
-    tinkoffReady: false,
-  })
+  const [confirm, setConfirm] = useState(false)
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [settingsError, setSettingsError] = useState(false)
+  const [attempt, retry] = useState(0)
+  const input = useRef<HTMLInputElement>(null)
+  const uploading = useRef(false)
+  const uploaded = useRef(new WeakMap<File, string>())
+  const paid = settings?.paymentOrderPublicationEnabled
+  const price = settings?.orderPublicationPriceRub?.toLocaleString('ru-RU')
+  const left = MIN_ORDER_DESCRIPTION_LENGTH - description.trim().length
+  const tokens = title.toLowerCase().split(/[^а-яёa-z0-9]+/)
+  const hints =
+    !subcategory && !category
+      ? catalog.tree.flatMap((row) =>
+          row.children
+            .filter(
+              (sub) =>
+                sub.name.length >= 4 &&
+                (tokens.includes(sub.name.toLowerCase()) ||
+                  (sub.name === 'Ламинат' && tokens.includes('ламината'))),
+            )
+            .map((sub) => ({ row, sub })),
+        )
+      : []
+  const suggestion = hints.length === 1 ? hints[0] : null
 
   useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        setLoadingCategories(true)
-        const { data, error } = await supabase
-          .from('categories')
-          .select('id, name, slug')
-          .order('sort_order', { ascending: true })
-          .order('name', { ascending: true })
-
-        if (error) {
-          console.error('Error fetching categories:', error)
-          setCategories([])
-        } else {
-          const list = (data || []) as Array<{ id: string; name: string; slug: string }>
-          setCategories(list)
-          const categoryParam = searchParams.get('category')
-          if (categoryParam) {
-            const found = list.find((c) => c.id === categoryParam || c.name === categoryParam)
-            if (found) setCategory(found.name)
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching categories:', error)
-        setCategories([])
-      } finally {
-        setLoadingCategories(false)
-      }
+    if (loading || user) return
+    const keep = new URLSearchParams()
+    for (const key of ['title', 'q', 'category', 'subcategory', 'problem', 'master']) {
+      const v = params.get(key)
+      if (v) keep.set(key, v)
     }
-
-    if (user) {
-      fetchCategories()
-    }
-  }, [user, searchParams])
-
+    router.replace(loginUrl('/orders/new' + (keep.toString() ? '?' + keep.toString() : '')))
+  }, [loading, user, router, params])
   useEffect(() => {
+    let active = true
+    setSettingsError(false)
     fetch('/api/payment/order-settings')
-      .then((r) => r.json())
-      .then((data) => {
-        setPaymentSettings({
-          paymentOrderPublicationEnabled: data.paymentOrderPublicationEnabled !== false,
-          orderPublicationPriceRub:
-            typeof data.orderPublicationPriceRub === 'number' && data.orderPublicationPriceRub > 0
-              ? data.orderPublicationPriceRub
-              : 200,
-          tinkoffReady: data.tinkoffReady === true,
-        })
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json()
       })
-      .catch(() => {})
-  }, [])
-
+      .then((data) => {
+        if (
+          typeof data.paymentOrderPublicationEnabled !== 'boolean' ||
+          (data.paymentOrderPublicationEnabled && !(data.orderPublicationPriceRub > 0))
+        )
+          throw new Error()
+        if (active) setSettings(data)
+      })
+      .catch(() => {
+        if (active) setSettingsError(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [attempt])
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(PLANNER_ORDER_STORAGE_KEY)
       if (!raw) return
-      const data = JSON.parse(raw) as { title?: string; description?: string; budget?: number }
-      if (data.title && !prefilledTitle) setTitle(data.title)
-      if (typeof data.description === 'string' && data.description.trim()) setDescription(data.description)
+      const data = JSON.parse(raw)
+      if (data.title && !seed) setTitle(data.title)
+      if (typeof data.description === 'string') setDescription(data.description)
       if (typeof data.budget === 'number' && data.budget > 0) setBudget(String(data.budget))
       sessionStorage.removeItem(PLANNER_ORDER_STORAGE_KEY)
     } catch {
-      /* ignore */
+      /* optional planner data */
     }
-  }, [prefilledTitle])
+  }, [seed])
 
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push(loginUrl('/orders/new'))
+  function addPhotos(event: React.ChangeEvent<HTMLInputElement>) {
+    const chosen = Array.from(event.target.files || [])
+    event.target.value = ''
+    const valid = chosen.filter(
+      (f) => f.type.startsWith('image/') && f.type !== 'image/svg+xml' && f.size > 0,
+    )
+    const free = MAX_ORDER_PHOTOS - files.length
+    warn(
+      valid.length !== chosen.length
+        ? 'Можно добавить только фотографии.'
+        : valid.length > free
+          ? 'Максимум 3 фото. Лишние снимки не добавлены.'
+          : '',
+    )
+    setFiles([...files, ...valid.slice(0, free)])
+  }
+
+  async function upload(userId: string) {
+    const urls: string[] = []
+    for (const file of files) {
+      const cached = uploaded.current.get(file)
+      if (cached) {
+        urls.push(cached)
+        continue
+      }
+      const ext =
+        file.name
+          .split('.')
+          .pop()
+          ?.replace(/[^a-z0-9]/gi, '') || 'jpg'
+      const path = `${userId}/orders/${crypto.randomUUID()}.${ext}`
+      const bucket = supabase.storage.from('product-images')
+      const { error } = await bucket.upload(path, file, { cacheControl: '3600', upsert: false })
+      if (error)
+        throw new Error(`Фото ${urls.length + 1} не загрузилось. Повторите попытку или удалите снимок.`)
+      const url = bucket.getPublicUrl(path).data.publicUrl
+      uploaded.current.set(file, url)
+      urls.push(url)
     }
-  }, [authLoading, user, router])
+    return urls
+  }
 
-  useEffect(() => {
-    const source = `${title} ${description}`.trim()
-    setFloorHint(/этаж/i.test(source))
-    if (source.length < 2) {
-      setOrderSuggestions([])
-      setOrderClarify(false)
+  async function publish(confirmed = false) {
+    if (!user || !settings || uploading.current) return
+    fail('')
+    if (title.trim().length < MIN_ORDER_TITLE_LENGTH) return fail('Введите название от 5 символов.')
+    if (!category || !subcategory) return fail('Выберите категорию и подкатегорию заказа.')
+    if (!description.trim()) return fail('Опишите задачу, минимум 30 символов.')
+    const checked = validateOrderFields({ title, description, category: category.name })
+    if (!checked.ok) return fail(checked.error)
+    if (!city.trim() || !address.trim()) return fail('Укажите город и адрес.')
+    const amount = orderBudget(budget)
+    if (Number.isNaN(amount))
+      return fail('Укажите положительный бюджет до 99 999 999,99 ₽ или оставьте поле пустым.')
+    if (paid && !confirmed) {
+      setConfirm(true)
       return
     }
-    const ctrl = new AbortController()
-    const t = setTimeout(() => {
-      const domainParam = orderDomain ? `&domain=${encodeURIComponent(orderDomain)}` : ''
-      fetch(`/api/autocomplete?q=${encodeURIComponent(source)}&for=search${domainParam}`, { signal: ctrl.signal })
-        .then((r) => (r.ok ? r.json() : { suggestions: [] }))
-        .then((data) => {
-          setOrderSuggestions(data.suggestions || [])
-          setOrderClarify(!!data.clarify)
-        })
-        .catch(() => {
-          if (!ctrl.signal.aborted) setOrderSuggestions([])
-        })
-    }, 300)
-    return () => {
-      clearTimeout(t)
-      ctrl.abort()
-    }
-  }, [title, description, orderDomain])
-
-  useEffect(() => {
-    if (!selectedServiceId && !title.trim()) {
-      setMatchPreview(null)
-      return
-    }
-    const params = new URLSearchParams()
-    if (title.trim()) params.set('q', title.trim())
-    if (selectedServiceId) params.set('service', selectedServiceId)
-    if (orderDomain) params.set('domain', orderDomain)
-    fetch(`/api/orders/match-preview?${params.toString()}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data) return
-        setMatchPreview({
-          total: data.total || 0,
-          names: (data.masters || []).map((m: { full_name?: string | null }) => m.full_name || 'Мастер').slice(0, 5),
-        })
-      })
-      .catch(() => setMatchPreview(null))
-  }, [selectedServiceId, title, orderDomain])
-
-  const descriptionOk = description.trim().length >= MIN_DESCRIPTION_LENGTH
-  const descriptionCharsLeft = MIN_DESCRIPTION_LENGTH - description.trim().length
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-bg-primary">
-        <div className="text-base text-text-secondary">Загрузка...</div>
-      </div>
-    )
-  }
-
-  if (!user) {
-    return null
-  }
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const newFiles = Array.from(e.target.files).slice(0, 10)
-      setFiles((prev) => [...prev, ...newFiles].slice(0, 10))
-    }
-  }
-
-  const removeFile = (index: number) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index))
-  }
-
-  const uploadOrderImages = async (): Promise<string[]> => {
-    if (!user || files.length === 0) return []
-    const uploadResults = await Promise.allSettled(
-      files.map(async (file, idx) => {
-        const ext = file.name.split('.').pop()
-        const path = `${user.id}/orders/${Date.now()}-${idx}.${ext || 'jpg'}`
-        const { error: uploadError } = await supabase.storage
-          .from('product-images')
-          .upload(path, file, { cacheControl: '3600', upsert: false })
-        if (uploadError) {
-          console.warn(`Failed to upload image ${idx + 1}:`, uploadError.message)
-          return null
-        }
-        const { data } = supabase.storage.from('product-images').getPublicUrl(path)
-        return data.publicUrl
-      })
-    )
-    return uploadResults
-      .map((result) => (result.status === 'fulfilled' ? result.value : null))
-      .filter((url): url is string => url !== null)
-  }
-
-  const parseBudgetNum = (): number | null => {
-    if (!budget.trim()) return null
-    const budgetNum = parseFloat(budget.replace(/\s/g, '').replace(',', '.'))
-    if (!isNaN(budgetNum) && budgetNum > 0) return budgetNum
-    return null
-  }
-
-  const buildDescription = (): string => {
-    let text = description.trim()
-    if (masterId) {
-      text += `\n\n[Мастер из профиля: /profile/${masterId}]`
-    }
-    return text
-  }
-
-  const createOrder = async () => {
-    if (!user) return
-
+    uploading.current = true
     setSaving(true)
     try {
-      let imageUrls: string[] = []
-      if (files.length > 0) {
-        try {
-          imageUrls = await uploadOrderImages()
-        } catch (err: unknown) {
-          console.warn('Image upload process failed:', err)
+      const imageUrls = await upload(user.id)
+      const fields = {
+        title: checked.title,
+        description: checked.description + (master ? `\n\n[Мастер из профиля: /profile/${master}]` : ''),
+        category: category.name,
+        category_id: category.id,
+        subcategory_id: subcategory.id,
+        budget: amount,
+      }
+      if (paid && settings.tinkoffReady) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession()
+        if (!session?.access_token) throw new Error('Войдите в аккаунт повторно.')
+        const post = async (path: string, body: unknown) => {
+          const res = await fetch('/api/payments/tinkoff/' + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+            body: JSON.stringify(body),
+          })
+          const data = await res.json()
+          if (!res.ok) throw new Error(data.error || 'Не удалось открыть оплату.')
+          return data
         }
+        const { sessionId } = await post('create-session', {
+          ...fields,
+          location: { city: city.trim(), address: address.trim() },
+          imageUrls,
+        })
+        void trackFunnel('pay_publish', { sessionId })
+        const { paymentUrl } = await post('init', { sessionId })
+        if (!paymentUrl) throw new Error('Не удалось открыть оплату.')
+        window.location.assign(paymentUrl)
+      } else {
+        const { data, error } = await supabase
+          .from('orders')
+          .insert({
+            ...fields,
+            client_id: user.id,
+            location: address.trim(),
+            city: city.trim(),
+            status: 'open',
+            images: imageUrls,
+          })
+          .select('id')
+          .single()
+        if (error || !data)
+          throw new Error('Не удалось опубликовать заказ. Проверьте данные и попробуйте ещё раз.')
+        void trackFunnel('create_order', { orderId: data.id })
+        router.replace('/orders/' + data.id)
       }
-
-      const orderData: Record<string, unknown> = {
-        client_id: user.id,
-        title: title.trim(),
-        description: buildDescription(),
-        category,
-        location: location?.address?.trim() || '',
-        status: 'open',
-        images: imageUrls,
-      }
-
-      if (location?.city?.trim()) {
-        orderData.city = location.city.trim()
-      }
-
-      const b = parseBudgetNum()
-      if (b != null) orderData.budget = b
-
-      const { data: newOrder, error: orderError } = await supabase
-        .from('orders')
-        .insert(orderData)
-        .select()
-        .single()
-
-      if (orderError) throw orderError
-
-      void trackFunnel('create_order', { orderId: newOrder.id })
-      router.push(`/orders/${newOrder.id}`)
-    } catch (error: unknown) {
-      console.error('Error creating order:', error)
-      const message = error instanceof Error ? error.message : 'Ошибка при создании заказа'
-      alert(message)
-    } finally {
+    } catch (e) {
+      setConfirm(false)
+      fail(e instanceof Error ? e.message : 'Не удалось создать заказ.')
+      uploading.current = false
       setSaving(false)
     }
   }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!user) return
-
-    const validated = validateOrderFields({ title, description, category })
-    if (!validated.ok) {
-      alert(validated.error)
-      return
-    }
-
-    if (!location?.city?.trim() || !location?.address?.trim()) {
-      alert('Пожалуйста, укажите город и адрес')
-      return
-    }
-
-    // Монетизация: публикация заказа всегда через экран оплаты (для любой роли)
-    if (!paymentSettings.paymentOrderPublicationEnabled) {
-      await createOrder()
-      return
-    }
-    setShowPaymentModal(true)
-  }
-
-  const handleConfirmPayment = async () => {
-    if (!user) return
-
-    if (paymentSettings.tinkoffReady) {
-      setSaving(true)
-      try {
-        const imageUrls = await uploadOrderImages()
-        const { data: { session } } = await supabase.auth.getSession()
-        const token = session?.access_token
-        if (!token) {
-          alert('Войдите в аккаунт')
-          return
-        }
-        const budgetNum = parseBudgetNum()
-        const res = await fetch('/api/payments/tinkoff/create-session', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            title: title.trim(),
-            description: buildDescription(),
-            category,
-            location: { city: location!.city.trim(), address: location!.address.trim() },
-            budget: budgetNum,
-            imageUrls,
-          }),
-        })
-        const data = await res.json()
-        if (!res.ok) throw new Error(data.error || 'Не удалось создать сессию оплаты')
-
-        void trackFunnel('pay_publish', { sessionId: data.sessionId })
-
-        const res2 = await fetch('/api/payments/tinkoff/init', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ sessionId: data.sessionId }),
-        })
-        const initData = await res2.json()
-        if (!res2.ok || !initData.paymentUrl) {
-          throw new Error(initData.error || 'Не удалось открыть оплату')
-        }
-        setShowPaymentModal(false)
-        window.location.href = initData.paymentUrl
-      } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : 'Ошибка оплаты'
-        alert(message)
-      } finally {
-        setSaving(false)
-      }
-      return
-    }
-
-    setShowPaymentModal(false)
-    await createOrder()
-  }
-
+  if (!user) return null
   return (
-    <div className="min-h-screen bg-bg-primary pb-20">
+    <div className="vo">
       <Navbar />
-      <div className="container mx-auto px-4 py-6">
-        <div className="max-w-2xl mx-auto">
-          <div className="flex items-center gap-4 mb-6">
-            <Link
-              href="/orders"
-              className="p-2 hover:bg-bg-secondary rounded-md transition-colors"
-            >
-              <ArrowLeft size={24} className="text-text-secondary" />
-            </Link>
-            <h1 className="text-2xl font-semibold text-graphite-secondary tracking-tight">
-              Создать заказ
-            </h1>
-          </div>
-
-          {masterId && (
-            <div className="mb-4 rounded-xl bg-[#fff1f2] border border-[#fecdd3] px-4 py-3 text-sm text-[#1c1c1e]">
-              Заказ для мастера из профиля. Опишите задачу — мастера категории получат уведомление.
-            </div>
+      <div className="vo-heading">
+        <Link href="/orders" className="vo-square" aria-label="Назад к заказам">
+          <ArrowLeft size={21} />
+        </Link>
+        <h1>Новый заказ</h1>
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void publish()
+        }}
+        noValidate
+      >
+        <fieldset className="vo-stack" disabled={saving}>
+          {master && (
+            <div className="vo-box vo-hint">Заказ будет виден и другим мастерам этой подкатегории.</div>
           )}
-
-          {paymentSettings.paymentOrderPublicationEnabled && (
-            <div className="mb-4 rounded-xl bg-[#fff8f0] border border-[#f5d0a9] px-4 py-3 text-sm text-[#1c1c1e]">
-              Публикация заказа —{' '}
-              <span className="font-semibold text-brand-accent">
-                {paymentSettings.orderPublicationPriceRub.toLocaleString('ru-RU')} ₽
-              </span>
-              . Оплата обязательна для всех ролей (клиент, мастер, продавец).
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="card space-y-6">
-            <div>
-              <label className="block text-sm font-semibold text-graphite-secondary mb-2">
-                Название заказа *
-              </label>
+          <div className="vo-box vo-stack">
+            <label className="vo-field">
+              Название заказа
               <input
-                type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                placeholder="Например, уложить ламинат"
                 required
                 minLength={MIN_ORDER_TITLE_LENGTH}
-                className="input"
-                placeholder="Например: Ремонт кухни"
               />
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {TITLE_EXAMPLES.map((example) => (
-                  <button
-                    key={example}
-                    type="button"
-                    onClick={() => setTitle(example)}
-                    className="text-[11px] px-2.5 py-1 rounded-full bg-[#f2f2f7] text-[#555] border border-[#e5e5ea] hover:border-brand-accent hover:text-brand-accent transition-colors"
-                  >
-                    {example}
-                  </button>
-                ))}
-              </div>
+            </label>
+            <div className="vo-field">
+              Категория и подкатегория
+              <OrderPicker catalog={catalog} value={value} onChange={setSelection} />
+              {suggestion && (
+                <button
+                  className="vo-hint-button"
+                  type="button"
+                  onClick={() =>
+                    setSelection({ categoryId: suggestion.row.id, subcategoryId: suggestion.sub.id })
+                  }
+                >
+                  <Check size={16} />
+                  Выбрать «{suggestion.row.name} → {suggestion.sub.name}»
+                </button>
+              )}
             </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-graphite-secondary mb-2">
-                Описание *
-              </label>
+            <label className="vo-field">
+              Описание
               <textarea
+                rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
-                minLength={MIN_DESCRIPTION_LENGTH}
-                className="textarea"
-                rows={6}
-                placeholder="Опишите задачу: что сделать, объём работ, материалы, сроки. Чем подробнее — тем точнее отклики мастеров."
+                minLength={MIN_ORDER_DESCRIPTION_LENGTH}
+                placeholder="Какой объём работ? Есть ли материалы? Когда нужно закончить?"
               />
-              <div className="flex items-center justify-between mt-1.5">
-                <p className={`text-xs ${descriptionOk ? 'text-[#22a85e]' : 'text-text-muted'}`}>
-                  {descriptionOk
-                    ? 'Описание достаточно подробное'
-                    : `Ещё ${descriptionCharsLeft} симв. — добавьте детали`}
-                </p>
-                <span className="text-xs text-text-muted">
-                  {description.trim().length}/{MIN_DESCRIPTION_LENGTH}+
+              <small className="vo-hint">
+                {left > 0
+                  ? description.trim()
+                    ? `Добавьте ещё ${left} симв.`
+                    : 'Минимум 30 символов'
+                  : 'Описание заполнено'}
+              </small>
+            </label>
+            <div className="vo-field">
+              <div className="vo-row">
+                <span>
+                  Фотографии <small className="vo-hint">· необязательно</small>
                 </span>
+                <small>
+                  {files.length} / {MAX_ORDER_PHOTOS}
+                </small>
               </div>
-              <ul className="mt-2 space-y-1">
-                {DESCRIPTION_HINTS.map((hint) => (
-                  <li key={hint} className="text-xs text-text-muted flex items-start gap-1.5">
-                    <span className="text-brand-accent mt-0.5">•</span>
-                    {hint}
-                  </li>
+              <div className="vo-photos">
+                {files.map((file, i) => (
+                  <Preview
+                    key={i}
+                    file={file}
+                    index={i}
+                    remove={() => {
+                      setFiles(files.filter((_, j) => j !== i))
+                      warn('')
+                    }}
+                  />
                 ))}
-              </ul>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-graphite-secondary mb-2">
-                Категория заказа *
-              </label>
-              {loadingCategories ? (
-                <div className="input text-text-secondary">Загрузка категорий...</div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  {category ? <FilterIcon path={[category]} size={28} className="text-slate-500" /> : null}
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  required
-                  className="input"
-                >
-                  <option value="">Выберите категорию</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-                </div>
-              )}
-              <p className="text-xs text-text-muted mt-1">
-                Выберите категорию заказа. Пока в заказе хранится название категории; точная услуга проверяется отдельно и не публикуется без вашего подтверждения.
-              </p>
-              {orderClarify && !orderDomain && (
-                <div className="mt-3">
-                  <p className="text-sm font-medium text-graphite-secondary mb-2">Где нужен мастер?</p>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => setOrderDomain('home')} className="rounded-full border px-3 py-1.5 text-xs">
-                      Дома или в офисе
-                    </button>
-                    <button type="button" onClick={() => setOrderDomain('auto')} className="rounded-full border px-3 py-1.5 text-xs">
-                      В автомобиле
-                    </button>
-                  </div>
-                </div>
-              )}
-              {selectedServiceLabel && (
-                <p className="text-xs text-graphite-secondary mt-2">
-                  Выбрана услуга: {selectedServiceLabel}{' '}
-                  <button type="button" className="underline" onClick={() => { setSelectedServiceId(''); setSelectedServiceLabel('') }}>
-                    изменить
+                {files.length < MAX_ORDER_PHOTOS && (
+                  <button type="button" className="vo-add" onClick={() => input.current?.click()}>
+                    <Camera size={22} />
+                    {files.length ? 'Добавить' : 'Добавить до 3 фото'}
                   </button>
-                </p>
-              )}
-              {orderSuggestions.length > 0 && (
-                <ul className="mt-2 border border-border-light rounded-xl overflow-hidden">
-                  {orderSuggestions.slice(0, 6).map((item) => (
-                    <li key={`${item.type}-${item.id}`}>
-                      <button
-                        type="button"
-                        className="w-full min-h-11 text-left px-3 py-2 hover:bg-bg-secondary flex items-center gap-2"
-                        onClick={() => {
-                          if (item.type === 'clarify' && item.domain) {
-                            setOrderDomain(item.domain)
-                            return
-                          }
-                          if (item.service_id) setSelectedServiceId(item.service_id)
-                          setSelectedServiceLabel(item.label || item.name)
-                          const catName = categories.find((c) => c.id === item.category_id)?.name
-                          if (catName) setCategory(catName)
-                        }}
-                      >
-                        {item.type !== 'clarify' ? (
-                          <FilterIcon path={iconPathFromSuggestion(item)} size={24} className="text-slate-500" />
-                        ) : null}
-                        <span className="min-w-0">
-                          <span className="block text-sm">{item.name}</span>
-                          <span className="block text-[11px] text-text-muted">{item.path || ''}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {floorHint && (
-                <p className="text-xs text-text-muted mt-2">В описании указан этаж. Проверьте, что он сохранён в тексте заказа.</p>
-              )}
-              {matchPreview && (
-                <p className="text-xs text-text-muted mt-2">
-                  Тестовый подбор без публикации: {matchPreview.total} мастер(ов)
-                  {matchPreview.names.length > 0 ? ` — ${matchPreview.names.join(', ')}` : ''}.
-                </p>
-              )}
-            </div>
-
-            <OrderLocationPicker value={location} onChange={setLocation} />
-
-            <div>
-              <label className="block text-sm font-semibold text-graphite-secondary mb-2">
-                Бюджет (₽)
-              </label>
-              <input
-                type="text"
-                value={budget}
-                onChange={(e) => {
-                  const value = e.target.value.replace(/[^\d,.\s]/g, '')
-                  setBudget(value)
-                }}
-                className="input"
-                placeholder="Например: 50 000"
-              />
-              <p className="text-xs text-text-muted mt-1">
-                Укажите примерный бюджет или оставьте пустым для обсуждения с мастером
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-graphite-secondary mb-2">
-                Фотографии (до 10 шт.)
-              </label>
-              <div className="space-y-3">
-                {files.length > 0 && (
-                  <div className="grid grid-cols-3 gap-3">
-                    {files.map((file, index) => (
-                      <div key={index} className="relative group">
-                        <img
-                          src={URL.createObjectURL(file)}
-                          alt={`Preview ${index + 1}`}
-                          className="w-full h-32 object-cover rounded-md border border-border-color"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeFile(index)}
-                          className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-4 border-2 border-dashed border-border-color rounded-md hover:border-brand-accent hover:text-brand-accent transition-colors flex items-center justify-center gap-2"
-                >
-                  <ImageIcon size={20} />
-                  <span>Добавить фотографии</span>
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
+                <input ref={input} type="file" hidden accept="image/*" multiple onChange={addPhotos} />
               </div>
+              {warning && (
+                <small role="status" className="vo-error">
+                  {warning}
+                </small>
+              )}
             </div>
-
-            <div className="flex gap-4 pt-4">
-              <Link href="/orders" className="btn btn-outline flex-1">
-                Отмена
-              </Link>
-              <button type="submit" disabled={saving || !descriptionOk} className="btn btn-primary flex-1">
-                {saving
-                  ? 'Создание...'
-                  : paymentSettings.paymentOrderPublicationEnabled
-                    ? `Далее · ${paymentSettings.orderPublicationPriceRub.toLocaleString('ru-RU')} ₽`
-                    : 'Создать заказ'}
-              </button>
+          </div>
+          <div className="vo-box vo-stack">
+            <h2 className="vo-inline">
+              <MapPin size={19} />
+              Место и бюджет
+            </h2>
+            <label className="vo-field">
+              Город
+              <input
+                autoComplete="address-level2"
+                placeholder="Ваш город"
+                value={city}
+                required
+                onChange={(e) => setCity(e.target.value)}
+              />
+            </label>
+            <label className="vo-field">
+              Адрес
+              <input
+                placeholder="Улица, дом или район"
+                value={address}
+                required
+                onChange={(e) => setAddress(e.target.value)}
+              />
+              <small className="vo-hint">Адрес виден в заказе. Квартиру и код двери сообщите в чате.</small>
+            </label>
+            <label className="vo-field">
+              Бюджет, ₽ · необязательно
+              <input
+                inputMode="decimal"
+                placeholder="По договорённости"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+              />
+            </label>
+          </div>
+          {error && (
+            <div role="alert" className="vo-error">
+              {error}
             </div>
-          </form>
-        </div>
-      </div>
-
-      <OrderPaymentModal
-        isOpen={showPaymentModal}
-        onClose={() => {
-          if (saving) return
-          setShowPaymentModal(false)
-        }}
-        priceRub={paymentSettings.orderPublicationPriceRub}
-        loading={saving}
-        tinkoffReady={paymentSettings.tinkoffReady}
-        onConfirmPaid={handleConfirmPayment}
-      />
+          )}
+          {settingsError ? (
+            <button type="button" className="vo-error" onClick={() => retry((n) => n + 1)}>
+              Не удалось узнать условия публикации. Повторить
+            </button>
+          ) : (
+            <button disabled={!settings || saving} type="submit" className="vo-primary">
+              {saving
+                ? 'Отправляем…'
+                : !settings
+                  ? 'Загружаем…'
+                  : paid
+                    ? `Далее · публикация ${price} ₽`
+                    : 'Опубликовать заказ'}
+            </button>
+          )}
+        </fieldset>
+      </form>
+      {settings && (
+        <OrderPaymentModal
+          isOpen={confirm}
+          onClose={() => {
+            if (!saving) setConfirm(false)
+          }}
+          priceRub={settings.orderPublicationPriceRub}
+          loading={saving}
+          tinkoffReady={settings.tinkoffReady}
+          onConfirmPaid={() => void publish(true)}
+        />
+      )}
     </div>
   )
 }
 
 export default function NewOrderPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-bg-primary">
-          <div className="text-base text-text-secondary">Загрузка...</div>
-        </div>
-      }
-    >
+    <Suspense fallback={<p>Загружаем форму…</p>}>
       <NewOrderForm />
     </Suspense>
   )

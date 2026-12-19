@@ -947,10 +947,8 @@ function SearchContent({
                     onClick={() => {
                       const params = new URLSearchParams()
                       if (query.trim()) params.set('q', query.trim())
-                      if (selectedServiceIds[0]) params.set('service', selectedServiceIds[0])
                       if (selectedCategory) params.set('category', selectedCategory)
                       if (selectedSubcategory) params.set('subcategory', selectedSubcategory)
-                      if (selectedDomain) params.set('domain', selectedDomain)
                       router.push(`/orders/new?${params.toString()}`)
                     }}
                     className="rounded-xl bg-brand-accent text-white py-2 text-[12px] font-semibold"

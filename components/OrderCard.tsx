@@ -7,6 +7,7 @@ import { Order } from '@/lib/supabase'
 import { format } from 'date-fns'
 import { ru } from 'date-fns/locale'
 import { Clock, MapPin } from '@/components/icons'
+import { orderPath } from '@/lib/order-catalog'
 import FilterIcon from '@/components/catalog/FilterIcon'
 interface OrderCardProps {
   order: Order
@@ -80,7 +81,7 @@ export default function OrderCard({ order, variant = 'list', hideClientIdentity 
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-red-600 bg-gradient-to-br from-red-50 to-red-100">
-                <FilterIcon path={order.category ? [order.category] : []} size={36} />
+                <FilterIcon path={orderPath(order)} size={36} />
               </div>
             )}
             
@@ -106,7 +107,7 @@ export default function OrderCard({ order, variant = 'list', hideClientIdentity 
             )}
 
             <div className="text-[12px] text-text-muted mt-1">
-              {order.category}
+              {orderPath(order).join(' › ')}
             </div>
 
             <div className="mt-auto text-[12px] text-[#8a8a8a] leading-snug pt-2">
@@ -293,7 +294,7 @@ export default function OrderCard({ order, variant = 'list', hideClientIdentity 
               </span>
             )}
             <span className="px-3 py-1 border border-border-light/50 text-xs font-medium rounded-lg bg-gradient-to-br from-bg-secondary to-bg-primary backdrop-blur-sm shadow-sm">
-              {order.category}
+              {orderPath(order).join(' › ')}
             </span>
           </div>
         </div>

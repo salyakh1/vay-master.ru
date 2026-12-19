@@ -55,14 +55,15 @@ export default function OrderResponseModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-bg-primary rounded-lg shadow-xl w-full max-w-md mx-4 border border-border-color">
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border-color">
+        <div className="flex items-center justify-between p-4 border-b border-border-color">
           <h2 className="text-xl font-semibold text-text-primary">
             Откликнуться на заказ
           </h2>
           <button
+            aria-label="Закрыть"
             onClick={handleClose}
             disabled={submitting}
             className="p-2 hover:bg-bg-secondary rounded-md transition-colors disabled:opacity-50"
@@ -72,7 +73,7 @@ export default function OrderResponseModal({
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 space-y-4">
           {orderTitle && (
             <div className="text-sm text-text-secondary mb-4">
               Заказ: <span className="font-medium text-text-primary">{orderTitle}</span>
@@ -97,7 +98,7 @@ export default function OrderResponseModal({
                 placeholder="0"
                 min="0"
                 step="0.01"
-                className="input pl-10"
+                className="input" style={{paddingLeft:42}}
                 disabled={submitting}
               />
             </div>
@@ -112,13 +113,13 @@ export default function OrderResponseModal({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Расскажите о своем опыте, подходе к работе, сроках выполнения..."
-              rows={6}
+              rows={4}
               required
               className="textarea resize-none"
               disabled={submitting}
             />
             <div className="text-xs text-text-secondary mt-1">
-              Минимум 10 символов. Опишите ваш подход к выполнению заказа.
+              Уточните сроки и что входит в цену.
             </div>
           </div>
 
@@ -130,19 +131,19 @@ export default function OrderResponseModal({
           )}
 
           {/* Actions */}
-          <div className="flex gap-3 pt-4">
+          <div className="flex flex-wrap gap-2 pt-2">
             <button
               type="button"
               onClick={handleClose}
               disabled={submitting}
-              className="flex-1 btn btn-secondary"
+              className="flex-1 min-w-[104px] btn btn-secondary"
             >
               Отменить
             </button>
             <button
               type="submit"
               disabled={submitting || !message.trim()}
-              className="flex-1 btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 min-w-[158px] vo-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? 'Отправка...' : 'Отправить отклик'}
             </button>

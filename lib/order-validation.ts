@@ -14,9 +14,9 @@ export type OrderValidationResult =
   | { ok: false; error: string }
 
 export function validateOrderFields(input: OrderFieldsInput): OrderValidationResult {
-  const title = (input.title ?? '').trim()
-  const description = (input.description ?? '').trim()
-  const category = (input.category ?? '').trim()
+  const title = typeof input.title === 'string' ? input.title.trim() : ''
+  const description = typeof input.description === 'string' ? input.description.trim() : ''
+  const category = typeof input.category === 'string' ? input.category.trim() : ''
 
   if (!title || !description || !category) {
     return { ok: false, error: 'Заполните обязательные поля заказа' }

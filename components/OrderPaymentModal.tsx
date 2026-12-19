@@ -47,7 +47,7 @@ export default function OrderPaymentModal({
             </div>
             <div>
               <div className="text-lg font-semibold text-graphite-secondary">Публикация заказа платная</div>
-              <div className="text-sm text-text-secondary">Заказ появится в списке после оплаты</div>
+              <div className="text-sm text-text-secondary">{tinkoffReady ? 'Заказ появится после оплаты' : 'Подтверждение без перехода в банк'}</div>
             </div>
           </div>
 
@@ -68,16 +68,16 @@ export default function OrderPaymentModal({
             {loading
               ? tinkoffReady
                 ? 'Переход к оплате...'
-                : 'Оплата...'
+                : 'Публикуем…'
               : tinkoffReady
                 ? `Оплатить ${priceRub.toLocaleString('ru-RU')} ₽`
-                : `Оплатить ${priceRub.toLocaleString('ru-RU')} ₽`}
+                : 'Подтвердить публикацию'}
           </button>
 
           <p className="text-xs text-text-muted mt-3 text-center">
             {tinkoffReady
               ? 'Откроется защищённая страница банка (Тинькофф). После успешной оплаты заказ появится в списке.'
-              : 'Оплата публикации обязательна для всех ролей. После подтверждения заказ будет опубликован.'}
+              : 'Банк не подключён. Кнопка опубликует заказ без автоматического списания.'}
           </p>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getPaymentOrderSettings } from '@/lib/payment-settings-server'
+import { sameOrderDraft, validOrderPhotos, validOrderIds, type Draft } from '@/lib/order-catalog'
 import { validateOrderFields } from '@/lib/order-validation'
 import { getClientIp, rateLimit, rateLimitResponse } from '@/lib/rate-limit'
 
@@ -14,35 +15,6 @@ const supabaseService = () =>
 
 export const dynamic = 'force-dynamic'
 
-export type OrderPublicationPayload = {
-  title: string
-  description: string
-  category: string
-  location: { city: string; address: string }
-  budget?: number | null
-  imageUrls: string[]
-}
-
-type SessionPayload = {
-  title?: string
-  description?: string
-  category?: string
-  location?: { city?: string; address?: string }
-  budget?: number | null
-  imageUrls?: string[]
-}
-
-function sameOrderDraft(a: SessionPayload, b: SessionPayload): boolean {
-  return (
-    a.title === b.title &&
-    a.description === b.description &&
-    a.category === b.category &&
-    (a.location?.city || '') === (b.location?.city || '') &&
-    (a.location?.address || '') === (b.location?.address || '') &&
-    (a.budget ?? null) === (b.budget ?? null)
-  )
-}
-
 export async function POST(request: Request) {
   const { success } = rateLimit(`tinkoff-create:${getClientIp(request)}`, 15, 60_000)
   if (!success) return rateLimitResponse()
@@ -54,27 +26,71 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Не авторизован' }, { status: 401 })
     }
 
-    const { data: { user }, error: authError } = await supabaseAnon().auth.getUser(jwt)
+    const {
+      data: { user },
+      error: authError,
+    } = await supabaseAnon().auth.getUser(jwt)
     if (authError || !user) {
       return NextResponse.json({ error: 'Не авторизован' }, { status: 401 })
     }
 
     const settings = await getPaymentOrderSettings()
     if (settings.orderPaymentProvider !== 'tinkoff') {
-      return NextResponse.json({ error: 'Выбранный банк/провайдер для заказов пока не реализован' }, { status: 400 })
+      return NextResponse.json(
+        { error: 'Выбранный банк/провайдер для заказов пока не реализован' },
+        { status: 400 },
+      )
     }
     if (!settings.paymentTinkoffEnabled || !settings.tinkoffEnvConfigured) {
       return NextResponse.json({ error: 'Оплата Тинькофф отключена' }, { status: 400 })
     }
 
-    const body = (await request.json()) as OrderPublicationPayload
-    const validated = validateOrderFields(body)
-    if (!validated.ok) {
-      return NextResponse.json({ error: validated.error }, { status: 400 })
+    const body = (await request.json()) as Draft
+    if (
+      !body ||
+      !validOrderIds(body.category_id, body.subcategory_id) ||
+      'service_id' in body ||
+      'service' in body
+    ) {
+      return NextResponse.json({ error: 'Выберите категорию и подкатегорию' }, { status: 400 })
     }
-    if (!body.location?.city?.trim() || !body.location?.address?.trim()) {
+    if (!validOrderPhotos(body.imageUrls ?? [])) {
+      return NextResponse.json({ error: 'Допускается до 3 фотографий' }, { status: 400 })
+    }
+    if (
+      typeof body.location?.city !== 'string' ||
+      !body.location.city.trim() ||
+      typeof body.location.address !== 'string' ||
+      !body.location.address.trim()
+    ) {
       return NextResponse.json({ error: 'Укажите город и адрес' }, { status: 400 })
     }
+    if (
+      body.budget != null &&
+      (!Number.isFinite(body.budget) || body.budget <= 0 || body.budget > 99999999.99)
+    ) {
+      return NextResponse.json({ error: 'Проверьте бюджет' }, { status: 400 })
+    }
+    const admin = supabaseService()
+    const [root, leaf] = await Promise.all([
+      admin.from('categories').select('name').eq('id', body.category_id).maybeSingle(),
+      admin
+        .from('subcategories')
+        .select('id')
+        .eq('id', body.subcategory_id)
+        .eq('category_id', body.category_id)
+        .maybeSingle(),
+    ])
+    if (root.error || leaf.error)
+      return NextResponse.json({ error: 'Не удалось проверить категорию' }, { status: 503 })
+    if (!root.data || !leaf.data)
+      return NextResponse.json({ error: 'Подкатегория не найдена в выбранной категории' }, { status: 400 })
+    const validated = validateOrderFields({
+      title: body.title,
+      description: body.description,
+      category: root.data.name,
+    })
+    if (!validated.ok) return NextResponse.json({ error: validated.error }, { status: 400 })
 
     const amountKopecks = Math.round(settings.orderPublicationPriceRub * 100)
     if (amountKopecks <= 0) {
@@ -85,6 +101,8 @@ export async function POST(request: Request) {
       title: validated.title,
       description: validated.description,
       category: validated.category,
+      category_id: body.category_id,
+      subcategory_id: body.subcategory_id,
       location: {
         city: body.location.city.trim(),
         address: body.location.address.trim(),
@@ -93,8 +111,6 @@ export async function POST(request: Request) {
       imageUrls: Array.isArray(body.imageUrls) ? body.imageUrls : [],
     }
 
-    const admin = supabaseService()
-
     // Идемпотентность: переиспользуем свежую pending-сессию с тем же черновиком
     const since = new Date(Date.now() - 30 * 60 * 1000).toISOString()
     const { data: pendingRows } = await admin
@@ -102,13 +118,14 @@ export async function POST(request: Request) {
       .select('id, payload, created_at')
       .eq('user_id', user.id)
       .eq('kind', 'order_publication')
+      .eq('amount_kopecks', amountKopecks)
       .eq('status', 'pending')
       .gte('created_at', since)
       .order('created_at', { ascending: false })
       .limit(10)
 
     const reuse = (pendingRows || []).find((row) =>
-      sameOrderDraft((row.payload || {}) as SessionPayload, payload)
+      sameOrderDraft((row.payload || {}) as Partial<Draft>, payload),
     )
     if (reuse) {
       return NextResponse.json({ sessionId: reuse.id })
@@ -130,7 +147,7 @@ export async function POST(request: Request) {
       console.error('payment_sessions insert', insError)
       return NextResponse.json(
         { error: 'Не удалось создать сессию оплаты. Выполните SQL: supabase/payment_sessions.sql' },
-        { status: 500 }
+        { status: 500 },
       )
     }
 

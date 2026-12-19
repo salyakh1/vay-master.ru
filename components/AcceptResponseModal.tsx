@@ -36,14 +36,15 @@ export default function AcceptResponseModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-bg-primary rounded-lg shadow-xl w-full max-w-md mx-4 border border-border-color">
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain">
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border-color">
+        <div className="flex items-center justify-between p-4 border-b border-border-color">
           <h2 className="text-xl font-semibold text-text-primary">
             Подтвердите выбор исполнителя
           </h2>
           <button
+            aria-label="Закрыть"
             onClick={onClose}
             disabled={confirming}
             className="p-2 hover:bg-bg-secondary rounded-md transition-colors disabled:opacity-50"
@@ -53,11 +54,11 @@ export default function AcceptResponseModal({
         </div>
 
         {/* Content */}
-        <div className="p-6 space-y-4">
+        <div className="p-4 space-y-4">
           <div className="flex items-start gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-md">
             <AlertCircle size={20} className="text-yellow-600 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-yellow-800">
-              <p className="font-medium mb-2">После принятия этого отклика:</p>
+              <p className="font-medium mb-2">Вы выбираете исполнителя</p>
               <ul className="list-disc list-inside space-y-1 text-yellow-700">
                 <li>Другие пользователи не смогут откликаться</li>
                 <li>Заказ перейдёт в работу</li>
@@ -67,7 +68,7 @@ export default function AcceptResponseModal({
           </div>
 
           <div className="p-4 bg-bg-secondary rounded-md border border-border-color">
-            <div className="text-sm text-text-secondary mb-2">Выбранный исполнитель:</div>
+            <div className="text-sm text-text-secondary mb-2">Исполнитель</div>
             <div className="text-lg font-semibold text-text-primary mb-2">
               {masterName}
             </div>
@@ -87,12 +88,12 @@ export default function AcceptResponseModal({
           )}
 
           {/* Actions */}
-          <div className="flex gap-3 pt-4">
+          <div className="flex flex-wrap gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
               disabled={confirming}
-              className="flex-1 btn btn-secondary"
+              className="flex-1 min-w-[104px] btn btn-secondary"
             >
               Отменить
             </button>
@@ -100,7 +101,7 @@ export default function AcceptResponseModal({
               type="button"
               onClick={handleConfirm}
               disabled={confirming}
-              className="flex-1 btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="flex-1 min-w-[158px] vo-primary disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {confirming ? (
                 <>

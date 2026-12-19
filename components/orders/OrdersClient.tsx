@@ -1,655 +1,433 @@
 'use client'
 
-import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import { ClipboardList, LockKeyhole, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useAuth } from '@/app/providers'
-import { supabase, Order } from '@/lib/supabase'
-import Navbar from '@/components/Navbar'
-import OrderGridCard from './OrderGridCard'
-import { countByStatus } from './order-utils'
-import FilterIcon from '@/components/catalog/FilterIcon'
-import {
-  Check,
-  ClipboardList,
-  Lock,
-  MessageCircle,
-  Search,
-  SlidersHorizontal,
-  Wrench,
-  type LucideIcon,
-} from '@/components/icons'
+import { supabase, type Order } from '@/lib/supabase'
+import { EMPTY_SELECTION, orderSearchText, orderSelection } from '@/lib/order-catalog'
 import { getMasterAccess } from '@/lib/masterAccess'
 import { getProFeatureFlags, restrictionsDisabledForRole } from '@/lib/proSettings'
+import Navbar from '@/components/Navbar'
+import OrderGridCard from './OrderGridCard'
+import OrderPicker, { Sheet, useOrderTree } from './OrderPicker'
+import '@/app/orders/orders.css'
 
-const ORDER_FRESH_DAYS_MS = 60 * 24 * 60 * 60 * 1000
-const ORDER_EARLY_ACCESS_MS = 24 * 60 * 60 * 1000
-
-const CLIENT_TABS = [
-  { key: 'all', label: 'Все' },
-  { key: 'new', label: 'Новые' },
-  { key: 'in_progress', label: 'В работе' },
-  { key: 'completed', label: 'Готово' },
-] as const
-
-const MASTER_TABS = [
-  { key: 'available', label: 'Доступные' },
-  { key: 'my_response', label: 'Мои отклики' },
-  { key: 'in_progress', label: 'В работе' },
-  { key: 'mine', label: 'Мои заказы' },
-] as const
-
-const ITEMS_PER_PAGE = 20
-
-function OrdersEmptyState({
-  role,
-  activeTab,
-}: {
-  role?: string
-  activeTab: string
-}) {
-  const isAuthorEmpty =
-    role === 'client' || role === 'seller' || activeTab === 'mine'
-
-  let config: { icon: LucideIcon; title: string; desc: string; btnText: string; btnHref: string }
-
-  if (isAuthorEmpty) {
-    config = {
-      icon: ClipboardList,
-      title: 'Нет заказов',
-      desc: 'Создайте заказ — мастера откликнутся с предложениями',
-      btnText: 'Создать заказ',
-      btnHref: '/orders/new',
-    }
-  } else if (activeTab === 'my_response') {
-    config = {
-      icon: Search,
-      title: 'Вы ещё не откликались',
-      desc: 'Найдите заказ и откликнитесь — клиент выберет вас',
-      btnText: 'Смотреть заказы',
-      btnHref: '/orders',
-    }
-  } else if (activeTab === 'in_progress') {
-    config = {
-      icon: Wrench,
-      title: 'Нет заказов в работе',
-      desc: 'Когда вас выберут — заказ появится здесь',
-      btnText: 'Смотреть доступные',
-      btnHref: '/orders',
-    }
-  } else {
-    config = {
-      icon: Search,
-      title: 'Нет доступных заказов',
-      desc: 'Новые заказы появляются каждый день. Или создайте свой.',
-      btnText: 'Создать заказ',
-      btnHref: '/orders/new',
-    }
-  }
-
-  const EmptyIcon = config.icon
-
-  return (
-    <div className="flex flex-col items-center justify-center px-8 py-16 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-[#fff1f2] text-brand-accent flex items-center justify-center mb-4">
-        <EmptyIcon size={32} strokeWidth={1.5} aria-hidden />
-      </div>
-      <p className="text-[15px] font-bold text-[#111] mb-2">{config.title}</p>
-      <p className="text-[12px] text-[#aaa] leading-relaxed mb-6">{config.desc}</p>
-      <Link href={config.btnHref} className="bg-[#e63946] text-white text-[13px] font-bold px-6 py-3 rounded-2xl">
-        {config.btnText}
-      </Link>
-    </div>
-  )
+const DAY = 86400000
+const LIMIT = 20
+const ownTabs = [
+  ['all', 'Все'],
+  ['new', 'Открытые'],
+  ['working', 'В работе'],
+  ['completed', 'Готово'],
+]
+const masterTabs = [
+  ['available', 'Доступные'],
+  ['responses', 'Отклики'],
+  ['working', 'В работе'],
+  ['mine', 'Мои заказы'],
+]
+const emptyFilters = { city: '', selection: EMPTY_SELECTION, relevant: false }
+const messages: Record<string, string> = {
+  responses: 'Вы ещё не откликались на заказы',
+  working: 'Сейчас нет заказов в работе',
+  available: 'Пока нет доступных заказов',
+  completed: 'Здесь появятся выполненные заказы',
+  new: 'Нет открытых заказов',
 }
 
 export default function OrdersClient() {
-  const { user, loading: authLoading } = useAuth()
+  const { user, loading } = useAuth()
   const router = useRouter()
+  useEffect(() => {
+    if (!loading && !user) router.replace('/')
+  }, [router, loading, user])
+  if (!user) return null
+  return <OrdersList key={user.id + user.role} user={user} />
+}
+
+function OrdersList({ user }: { user: NonNullable<ReturnType<typeof useAuth>['user']> }) {
+  const id = user.id
+  const master = user.role === 'master'
+  const params = useSearchParams()
+  const [tab, setTab] = useState(master ? (params.get('tab') === 'mine' ? 'mine' : 'available') : 'all')
+  const own = !master || tab === 'mine'
   const [orders, setOrders] = useState<Order[]>([])
-  const [statsSource, setStatsSource] = useState<Order[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [hasMore, setHasMore] = useState(true)
-  const [page, setPage] = useState(1)
-  const [activeTab, setActiveTab] = useState<string>('all')
-  const [responseCounts, setResponseCounts] = useState<Record<string, number>>({})
-  const [myResponsesCount, setMyResponsesCount] = useState(0)
-  const [availableCount, setAvailableCount] = useState(0)
-  const [notificationCount, setNotificationCount] = useState(0)
-  const [showFilters, setShowFilters] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedCity, setSelectedCity] = useState('')
-  const [filterMode, setFilterMode] = useState<'all' | 'my_specializations'>('all')
-  const [mySpecializations, setMySpecializations] = useState<string[]>([])
-  /** null = ещё считаем PRO/trial флаги для мастера */
-  const [hasEarlyAccess, setHasEarlyAccess] = useState<boolean | null>(null)
-  const [hiddenFreshCount, setHiddenFreshCount] = useState(0)
-  const loadMoreRef = useRef<HTMLDivElement>(null)
-
-  const isMaster = user?.role === 'master'
-  /** Клиент и продавец управляют своими заказами; мастер — ещё и лентой доступных */
-  const isOwnerUi = user?.role === 'client' || user?.role === 'seller'
-  const tabs = isMaster ? MASTER_TABS : CLIENT_TABS
-
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [badges, setBadges] = useState<Record<string, number>>({})
+  const [hidden, setHidden] = useState(0)
+  const [inputs, edit] = useState(emptyFilters)
+  const [filters, apply] = useState(emptyFilters)
+  const [sheet, show] = useState(false)
+  const [text, type] = useState('')
+  const [q, search] = useState('')
+  const [early, access] = useState<boolean | null>(master ? null : true)
+  const [pending, wait] = useState(true)
+  const [failed, error] = useState(false)
+  const [more, setMore] = useState(false)
+  const [page, setPage] = useState(0)
+  const [retry, refresh] = useState(0)
+  const sentinel = useRef<HTMLButtonElement>(null)
+  const catalog = useOrderTree()
+  const { category, subcategory } = orderSelection(catalog.tree, filters.selection)
+  const relevant = tab === 'available' && filters.relevant
+  const hasFilter = !!(filters.city || filters.selection.categoryId || relevant)
+  const active = hasFilter || !!q
+  const reset = () => {
+    type('')
+    search('')
+    apply(emptyFilters)
+    setPage(0)
+  }
   useEffect(() => {
-    if (!authLoading && !user) router.push('/')
-  }, [user, authLoading, router])
-
-  useEffect(() => {
-    if (!user) {
-      setHasEarlyAccess(null)
-      setHiddenFreshCount(0)
-      return
-    }
-    if (user.role !== 'master') {
-      setHasEarlyAccess(true)
-      setHiddenFreshCount(0)
-      return
-    }
-
-    let cancelled = false
-    setHasEarlyAccess(null)
-    ;(async () => {
-      const access = getMasterAccess(user)
-      const flags = await getProFeatureFlags()
-      const restrictionsDisabled = restrictionsDisabledForRole(user.role, flags)
-      if (!cancelled) {
-        setHasEarlyAccess(restrictionsDisabled || access.isPro || access.isTrial)
+    const timer = setTimeout(() => {
+      const term = orderSearchText(text)
+      if (term !== q) {
+        setPage(0)
+        search(term)
       }
-    })()
-
+    }, 260)
+    return () => clearTimeout(timer)
+  }, [text, q])
+  useEffect(() => {
+    if (!master) return
+    let stale = false
+    getProFeatureFlags().then((flags) => {
+      const info = getMasterAccess(user)
+      if (!stale) access(restrictionsDisabledForRole(user.role, flags) || info.isPro || info.isTrial)
+    })
     return () => {
-      cancelled = true
+      stale = true
     }
-  }, [user])
+  }, [user, master])
 
   useEffect(() => {
-    if (!user) return
-    if (user.role === 'master') {
-      setActiveTab('available')
-      supabase
-        .from('profile_subcategories')
-        .select('subcategory:subcategories(category:categories(name))')
-        .eq('profile_id', user.id)
-        .then(({ data }) => {
-          const names = (data || [])
-            .map((item) => (item as { subcategory?: { category?: { name?: string } } }).subcategory?.category?.name)
-            .filter((n): n is string => !!n)
-          setMySpecializations(Array.from(new Set(names)))
-        })
-      fetch('/api/notifications/count')
-        .then((r) => r.json())
-        .then((d) => setNotificationCount(d?.count ?? 0))
-        .catch(() => {})
-    } else {
-      setActiveTab('all')
+    if (early === null) return
+    let stale = false
+    const visible = new Date(Date.now() - DAY).toISOString()
+    const since = new Date(Date.now() - 60 * DAY).toISOString()
+    const base = () => supabase.from('orders').select('id', { head: true, count: 'exact' })
+    const mine = () => base().eq('client_id', id)
+    const available = () => base().neq('client_id', id).in('status', ['open', 'new']).gte('created_at', since)
+    async function load() {
+      const requests = master
+        ? [
+            early ? available() : available().lte('created_at', visible),
+            supabase.from('order_responses').select('id', { head: true, count: 'exact' }).eq('master_id', id),
+            base().eq('selected_master_id', id).eq('status', 'in_progress'),
+            mine(),
+            ...(!early ? [available().gt('created_at', visible)] : []),
+          ]
+        : [
+            mine(),
+            mine().in('status', ['open', 'new']),
+            mine().eq('status', 'in_progress'),
+            mine().eq('status', 'completed'),
+          ]
+      const results = await Promise.all(requests)
+      if (stale) return
+      const next: Record<string, number> = {}
+      ;(master ? masterTabs : ownTabs).forEach(([key], i) => {
+        const n = results[i].count
+        if (n != null) next[key] = n
+      })
+      setBadges(next)
+      setHidden(results[4]?.count || 0)
     }
-  }, [user])
-
-  const loadStats = useCallback(async () => {
-    if (!user) return
-    if (isOwnerUi) {
-      const { data } = await supabase
-        .from('orders')
-        .select('*')
-        .eq('client_id', user.id)
-        .order('created_at', { ascending: false })
-      setStatsSource((data || []) as Order[])
-      return
+    void load().catch(() => {})
+    return () => {
+      stale = true
     }
+  }, [id, master, early, retry])
 
-    // Ждём расчёт early access для мастеров, чтобы бейдж совпадал со списком
-    if (user.role === 'master' && hasEarlyAccess === null) return
-
-    const freshSince = new Date(Date.now() - ORDER_FRESH_DAYS_MS).toISOString()
-    const visibleAfter = new Date(Date.now() - ORDER_EARLY_ACCESS_MS).toISOString()
-    const delayFreshOrders = user.role === 'master' && hasEarlyAccess === false
-
-    let availQuery = supabase
-      .from('orders')
-      .select('*', { count: 'exact', head: true })
-      .in('status', ['open', 'new'])
-      .neq('client_id', user.id)
-      .gte('created_at', freshSince)
-
-    if (delayFreshOrders) {
-      availQuery = availQuery.lte('created_at', visibleAfter)
+  useEffect(() => {
+    if (early === null) return
+    let stale = false
+    wait(true)
+    error(false)
+    if (!page) {
+      setOrders([])
+      setCounts({})
+      setMore(false)
     }
-
-    const [{ count: avail }, { count: resp }] = await Promise.all([
-      availQuery,
-      supabase
-        .from('order_responses')
-        .select('*', { count: 'exact', head: true })
-        .eq('master_id', user.id),
-    ])
-    setAvailableCount(avail ?? 0)
-    setMyResponsesCount(resp ?? 0)
-
-    if (delayFreshOrders) {
-      const { count: totalFresh } = await supabase
-        .from('orders')
-        .select('*', { count: 'exact', head: true })
-        .in('status', ['open', 'new'])
-        .neq('client_id', user.id)
-        .gte('created_at', freshSince)
-      setHiddenFreshCount(Math.max(0, (totalFresh ?? 0) - (avail ?? 0)))
-    } else {
-      setHiddenFreshCount(0)
-    }
-
-    const { data: inProg } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('status', 'in_progress')
-      .eq('selected_master_id', user.id)
-    setStatsSource((inProg || []) as Order[])
-  }, [user, isOwnerUi, hasEarlyAccess])
-
-  const fetchOrders = useCallback(
-    async (pageNum: number, reset: boolean) => {
-      if (!user) return
-      if (user.role === 'master' && hasEarlyAccess === null) return
-      if (reset) setLoading(true)
-      else setLoadingMore(true)
-
-      try {
-        const from = (pageNum - 1) * ITEMS_PER_PAGE
-        const to = from + ITEMS_PER_PAGE - 1
-
-        const loadOwnOrders = async (statusFilter?: string) => {
-          let query = supabase
-            .from('orders')
-            .select(`*, client:profiles!client_id(id, full_name, avatar_url)`, { count: 'exact' })
-            .eq('client_id', user.id)
-            .order('created_at', { ascending: false })
-            .range(from, to)
-
-          if (statusFilter === 'new') query = query.in('status', ['open', 'new'])
-          else if (statusFilter && statusFilter !== 'all' && statusFilter !== 'mine') {
-            query = query.eq('status', statusFilter)
-          }
-
-          const { data, error, count } = await query
+    async function fetchList() {
+      const select = tab === 'responses' ? '*,order_responses!inner(master_id)' : '*'
+      let query = supabase.from('orders').select(select, { count: 'exact' })
+      if (own) {
+        query = query.eq('client_id', id)
+        if (tab === 'new') query = query.in('status', ['new', 'open'])
+        if (tab === 'working') query = query.eq('status', 'in_progress')
+        if (tab === 'completed') query = query.eq('status', 'completed')
+      } else if (tab === 'available') {
+        query = query
+          .neq('client_id', id)
+          .in('status', ['open', 'new'])
+          .gte('created_at', new Date(Date.now() - 60 * DAY).toISOString())
+        if (!early) query = query.lte('created_at', new Date(Date.now() - DAY).toISOString())
+        if (relevant) {
+          const { data, error } = await supabase
+            .from('profile_subcategories')
+            .select('subcategory_id')
+            .eq('profile_id', id)
           if (error) throw error
-          const list = (data || []) as Order[]
-          setOrders((prev) => (reset ? list : [...prev, ...list]))
-          setHasMore(list.length === ITEMS_PER_PAGE && (count ?? 0) > pageNum * ITEMS_PER_PAGE)
-
-          if (reset && list.length) {
-            const ids = list.map((o) => o.id)
-            const { data: responses } = await supabase
-              .from('order_responses')
-              .select('order_id')
-              .in('order_id', ids)
-              .eq('status', 'pending')
-            const counts: Record<string, number> = {}
-            responses?.forEach((r) => {
-              counts[r.order_id] = (counts[r.order_id] ?? 0) + 1
-            })
-            setResponseCounts((prev) => (reset ? counts : { ...prev, ...counts }))
-          }
-        }
-
-        if (isOwnerUi) {
-          await loadOwnOrders(activeTab)
-        } else if (activeTab === 'mine') {
-          await loadOwnOrders('all')
-        } else if (activeTab === 'available') {
-          const freshSince = new Date(Date.now() - ORDER_FRESH_DAYS_MS).toISOString()
-          const visibleAfter = new Date(Date.now() - ORDER_EARLY_ACCESS_MS).toISOString()
-          const delayFreshOrders = user.role === 'master' && hasEarlyAccess === false
-
-          let query = supabase
-            .from('orders')
-            .select(`*, client:profiles!client_id(id, full_name, avatar_url)`, { count: 'exact' })
-            .in('status', ['open', 'new'])
-            .neq('client_id', user.id)
-            .gte('created_at', freshSince)
-            .order('created_at', { ascending: false })
-            .range(from, to)
-
-          if (delayFreshOrders) {
-            query = query.lte('created_at', visibleAfter)
-          }
-
-          if (filterMode === 'my_specializations' && mySpecializations.length > 0) {
-            query = query.in('category', mySpecializations)
-          } else if (filterMode === 'my_specializations') {
-            setOrders([])
-            setHasMore(false)
+          if (!data.length) {
+            if (!stale) {
+              setOrders([])
+              setMore(false)
+            }
             return
           }
-          if (searchQuery) {
-            query = query.or(`title.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`)
-          }
-          if (selectedCity) query = query.ilike('city', `%${selectedCity}%`)
-
-          const { data, error, count } = await query
-          if (error) throw error
-          const list = (data || []) as Order[]
-          setOrders((prev) => (reset ? list : [...prev, ...list]))
-          setHasMore(list.length === ITEMS_PER_PAGE && (count ?? 0) > pageNum * ITEMS_PER_PAGE)
-        } else if (activeTab === 'my_response') {
-          const { data: responses } = await supabase
-            .from('order_responses')
-            .select('order_id')
-            .eq('master_id', user.id)
-            .order('created_at', { ascending: false })
-            .range(from, to)
-
-          const orderIds = (responses || []).map((r) => r.order_id)
-          if (!orderIds.length) {
-            setOrders([])
-            setHasMore(false)
-            return
-          }
-          const { data } = await supabase
-            .from('orders')
-            .select(`*, client:profiles!client_id(id, full_name, avatar_url)`)
-            .in('id', orderIds)
-            .order('created_at', { ascending: false })
-          setOrders((data || []) as Order[])
-          setHasMore((responses?.length ?? 0) === ITEMS_PER_PAGE)
-        } else if (activeTab === 'in_progress') {
-          const { data, error, count } = await supabase
-            .from('orders')
-            .select(`*, client:profiles!client_id(id, full_name, avatar_url)`, { count: 'exact' })
-            .eq('status', 'in_progress')
-            .eq('selected_master_id', user.id)
-            .order('created_at', { ascending: false })
-            .range(from, to)
-          if (error) throw error
-          const list = (data || []) as Order[]
-          setOrders((prev) => (reset ? list : [...prev, ...list]))
-          setHasMore(list.length === ITEMS_PER_PAGE && (count ?? 0) > pageNum * ITEMS_PER_PAGE)
+          query = query.in(
+            'subcategory_id',
+            data.map((row) => row.subcategory_id),
+          )
         }
-      } catch (e) {
-        console.error('fetchOrders:', e)
-        if (reset) setOrders([])
-      } finally {
-        setLoading(false)
-        setLoadingMore(false)
+      } else if (tab === 'responses') {
+        query = query.eq('order_responses.master_id', id)
+      } else {
+        query = query.eq('status', 'in_progress').eq('selected_master_id', id)
       }
-    },
-    [user, isOwnerUi, activeTab, searchQuery, selectedCity, filterMode, mySpecializations, hasEarlyAccess]
-  )
-
+      const { categoryId, subcategoryId } = filters.selection
+      if (categoryId) {
+        // Include old category-only orders without guessing their subcategory.
+        if (!subcategoryId && category) {
+          const quoted = JSON.stringify(category.name)
+          query = query.or(
+            'category_id.eq.' + categoryId + ',and(category_id.is.null,category.eq.' + quoted + ')',
+          )
+        } else query = query.eq('category_id', categoryId)
+      }
+      if (subcategoryId) query = query.eq('subcategory_id', subcategoryId)
+      if (q)
+        query = query.or(
+          ['title', 'description', 'category', 'subcategory_name']
+            .map((field) => field + '.ilike.%' + q + '%')
+            .join(','),
+        )
+      if (filters.city) query = query.ilike('city', '%' + filters.city + '%')
+      const { data, error, count } = await query
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(page * LIMIT, (page + 1) * LIMIT - 1)
+      if (error) throw error
+      if (stale) return
+      const list = data as unknown as Order[]
+      const nextCounts: Record<string, number> = {}
+      if (list.length && (own || tab === 'available')) {
+        let responses = supabase
+          .from('order_responses')
+          .select('order_id')
+          .in(
+            'order_id',
+            list.map((row) => row.id),
+          )
+        responses = own ? responses.eq('status', 'pending') : responses.eq('master_id', id)
+        const result = await responses
+        if (result.error) throw result.error
+        for (const row of result.data) nextCounts[row.order_id] = (nextCounts[row.order_id] || 0) + 1
+      }
+      if (stale) return
+      setCounts((old) => (page ? { ...old, ...nextCounts } : nextCounts))
+      setOrders((old) => (page ? [...old, ...list.filter((row) => !old.some((o) => o.id === row.id))] : list))
+      setMore(list.length === LIMIT && (page + 1) * LIMIT < (count ?? Infinity))
+    }
+    void fetchList()
+      .catch(() => {
+        if (!stale) error(true)
+      })
+      .finally(() => {
+        if (!stale) wait(false)
+      })
+    return () => {
+      stale = true
+    }
+  }, [id, early, own, tab, filters, category, relevant, q, page, retry])
   useEffect(() => {
-    if (!user) return
-    if (user.role === 'master' && hasEarlyAccess === null) return
-    loadStats()
-    setPage(1)
-    setHasMore(true)
-    fetchOrders(1, true)
-  }, [user, activeTab, searchQuery, selectedCity, filterMode, mySpecializations, hasEarlyAccess, fetchOrders, loadStats])
-
-  useEffect(() => {
-    const el = loadMoreRef.current
-    if (!el || !hasMore || loadingMore || loading) return
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && hasMore && !loadingMore) {
-          const next = page + 1
-          setPage(next)
-          fetchOrders(next, false)
+    const el = sentinel.current
+    if (!el || pending || !more || failed) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect()
+          setPage(page + 1)
         }
       },
-      { rootMargin: '200px' }
+      { rootMargin: '180px' },
     )
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [hasMore, loadingMore, loading, page, fetchOrders])
-
-  const stats = useMemo(() => {
-    if (isOwnerUi) return countByStatus(statsSource.length ? statsSource : orders)
-    return {
-      new: availableCount,
-      in_progress: statsSource.filter((o) => o.status === 'in_progress').length,
-      completed: 0,
-      cancelled: 0,
-    }
-  }, [isOwnerUi, statsSource, orders, availableCount])
-
-  const showAuthorCards = isOwnerUi || activeTab === 'mine'
-
-  const activeOrder = useMemo(
-    () => (showAuthorCards ? orders.find((o) => o.status === 'in_progress') : null),
-    [showAuthorCards, orders]
-  )
-
-  const gridOrders = useMemo(
-    () => (activeOrder ? orders.filter((o) => o.id !== activeOrder.id) : orders),
-    [orders, activeOrder]
-  )
-
-  if (authLoading || (loading && orders.length === 0)) {
-    return null
-  }
-
-  if (!user) return null
-
-  const masterInProgressCount = isOwnerUi
-    ? stats.in_progress
-    : statsSource.filter((o) => o.status === 'in_progress').length
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [page, more, pending, failed])
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7] max-w-lg mx-auto w-full pb-24">
+    <div className="vo">
       <Navbar />
-
-      <div className="bg-white border-b border-[#f0f0f0]">
-        <div className="flex items-center justify-between px-4 pt-3 pb-3 gap-2">
-          <h1 className="text-[17px] font-extrabold text-[#111] min-w-0">
-            {isOwnerUi ? (
-              'Мои заказы'
-            ) : (
-              <>
-                Заказы
-                {(notificationCount > 0 || availableCount > 0) && (
-                  <span className="ml-1.5 bg-[#e63946] text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded-md align-middle">
-                    {availableCount || notificationCount} новых
-                  </span>
-                )}
-              </>
-            )}
-          </h1>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {isMaster && (
-              <button
-                type="button"
-                onClick={() => setShowFilters(true)}
-                className="flex items-center gap-1 bg-[#f5f5f7] border border-[#eee] rounded-xl px-3 py-2 text-xs font-semibold text-[#555]"
-              >
-                <SlidersHorizontal size={16} className="text-slate-500" aria-hidden />
-                Фильтр
-              </button>
-            )}
-            <Link
-              href="/orders/new"
-              className="flex items-center gap-1 bg-[#e63946] text-white text-xs font-bold px-4 py-2 rounded-full"
-            >
-              <span className="text-base leading-none">+</span>
-              Создать
-            </Link>
-          </div>
-        </div>
-
-        {isOwnerUi ? (
-          <div className="grid grid-cols-4 gap-1.5 px-4 pb-3">
-            {[
-              { num: stats.new, label: 'Новые', color: '#e63946' },
-              { num: stats.in_progress, label: 'В работе', color: '#f4a228' },
-              { num: stats.completed, label: 'Готово', color: '#22a85e' },
-              { num: stats.cancelled, label: 'Отменены', color: '#aaa' },
-            ].map((s) => (
-              <div key={s.label} className="bg-white rounded-xl py-2 px-1 text-center border border-[#f0f0f0]">
-                <p className="text-[16px] font-extrabold" style={{ color: s.color }}>
-                  {s.num}
-                </p>
-                <p className="text-[8px] text-[#aaa] font-medium leading-tight">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-1.5 px-4 pb-3">
-            {[
-              { num: availableCount, label: 'Доступны', color: '#e63946' },
-              { num: myResponsesCount, label: 'Мои отклики', color: '#f4a228' },
-              { num: masterInProgressCount, label: 'В работе', color: '#22a85e' },
-            ].map((s) => (
-              <div key={s.label} className="bg-white rounded-xl py-2 px-1 text-center border border-[#f0f0f0]">
-                <p className="text-[16px] font-extrabold" style={{ color: s.color }}>
-                  {s.num}
-                </p>
-                <p className="text-[8px] text-[#aaa] font-medium leading-tight">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="flex border-b-[1.5px] border-[#f0f0f0] overflow-x-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`flex-1 min-w-[4.5rem] text-center py-2.5 text-[11px] font-semibold border-b-2 -mb-[1.5px] transition-colors ${
-                activeTab === tab.key
-                  ? 'text-[#e63946] border-[#e63946]'
-                  : 'text-[#aaa] border-transparent'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {isMaster && activeTab === 'available' && hasEarlyAccess === false && hiddenFreshCount > 0 && (
-        <div className="mx-4 mt-3 rounded-2xl border border-[#f4a228]/40 bg-[#fffaf0] px-3.5 py-3">
-          <p className="text-[12px] font-bold text-[#111] leading-snug">
-            <Lock size={14} className="inline -mt-0.5 mr-1 text-[#cc8800]" aria-hidden />
-            Ещё {hiddenFreshCount}{' '}
-            {hiddenFreshCount === 1 ? 'новый заказ доступен' : 'новых заказов доступны'} PRO-мастерам прямо сейчас
-          </p>
-          <p className="mt-1 text-[11px] text-[#888] leading-relaxed">
-            Вам — через 24 часа после публикации.{' '}
-            <Link href="/pro" className="font-bold text-[#e63946] underline-offset-2 hover:underline">
-              Подключить PRO →
-            </Link>
-          </p>
-        </div>
-      )}
-
-      {activeOrder && (
-        <div className="px-4 pt-3 pb-1">
-          <Link
-            href={`/orders/${activeOrder.id}`}
-            className="block bg-[#fffaf0] border-[1.5px] border-[#f4a228] rounded-2xl p-3"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <FilterIcon path={activeOrder.category ? [activeOrder.category] : []} size={20} className="text-[#cc8800]" />
-                <span className="text-[13px] font-bold text-[#111] truncate">{activeOrder.title}</span>
-              </div>
-              <span className="text-[8px] font-bold bg-[#fff8e6] text-[#cc8800] px-2 py-1 rounded-full flex-shrink-0">
-                В работе
-              </span>
-            </div>
-            <p className="text-[11px] text-[#888] mb-3">Мастер принят · Выполняется прямо сейчас</p>
-            <div className="flex gap-2">
-              <span className="flex-1 inline-flex items-center justify-center gap-1 bg-white border border-[#f0f0f0] rounded-xl py-2 text-[10px] font-bold text-[#111]">
-                <MessageCircle size={14} className="text-slate-500" aria-hidden />
-                Чат с мастером
-              </span>
-              <span className="flex-1 inline-flex items-center justify-center gap-1 bg-[#e63946] rounded-xl py-2 text-[10px] font-bold text-white">
-                <Check size={14} strokeWidth={2.5} aria-hidden />
-                Завершить заказ
-              </span>
-            </div>
+      <header className="vo-top">
+        <div className="vo-row">
+          <h1>{master ? 'Заказы' : 'Мои заказы'}</h1>
+          <Link href="/orders/new" className="vo-primary">
+            <Plus size={18} />
+            Создать заказ
           </Link>
         </div>
-      )}
-
-      {loading && orders.length === 0 ? (
-        <div className="grid grid-cols-2 gap-3 px-4 py-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-2xl h-36 border border-[#f0f0f0] animate-pulse" />
-          ))}
-        </div>
-      ) : gridOrders.length === 0 ? (
-        <OrdersEmptyState role={user.role} activeTab={activeTab} />
-      ) : (
-        <>
-          <div className="flex items-center justify-between px-4 pt-3 pb-1.5">
-            <span className="text-[12px] font-bold text-[#111]">
-              {activeOrder
-                ? 'Остальные заказы'
-                : showAuthorCards
-                  ? 'Заказы'
-                  : activeTab === 'available'
-                    ? 'Доступные заказы'
-                    : 'Заказы'}
-            </span>
-            <span className="text-[10px] text-[#aaa]">{gridOrders.length} заказов</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 px-4 pb-4">
-            {gridOrders.map((order) => (
-              <OrderGridCard
-                key={order.id}
-                order={order}
-                isClient={showAuthorCards}
-                responseCount={responseCounts[order.id] ?? 0}
-              />
-            ))}
-          </div>
-          {loadingMore && <p className="text-center text-xs text-[#888] py-2">Загрузка…</p>}
-          <div ref={loadMoreRef} className="h-2" aria-hidden />
-        </>
-      )}
-
-      {showFilters && isMaster && (
-        <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setShowFilters(false)}>
-          <div
-            className="absolute inset-x-0 bottom-0 bg-white rounded-t-2xl p-4 max-h-[80vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-base font-bold text-[#111] mb-4">Фильтр заказов</p>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Поиск по названию"
-              className="w-full mb-3 px-3 py-2 rounded-xl border border-[#ececec] bg-[#f5f5f7] text-sm"
-            />
-            <input
-              type="text"
-              value={selectedCity}
-              onChange={(e) => setSelectedCity(e.target.value)}
-              placeholder="Город"
-              className="w-full mb-3 px-3 py-2 rounded-xl border border-[#ececec] bg-[#f5f5f7] text-sm"
-            />
+        <nav aria-label="Разделы заказов" className="vo-tabs">
+          {(master ? masterTabs : ownTabs).map(([key, label]) => (
             <button
-              type="button"
-              onClick={() => setFilterMode(filterMode === 'all' ? 'my_specializations' : 'all')}
-              className={`w-full mb-4 py-2.5 rounded-xl text-sm font-semibold border ${
-                filterMode === 'my_specializations'
-                  ? 'border-[#e63946] bg-[#fff1f2] text-[#e63946]'
-                  : 'border-[#eee] text-[#555]'
-              }`}
+              key={key}
+              aria-pressed={tab === key}
+              onClick={() => {
+                if (tab !== key) {
+                  setPage(0)
+                  setTab(key)
+                }
+              }}
             >
-              По моим специализациям
+              {label}
+              {!active && badges[key] > 0 && <span>{badges[key]}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="vo-row">
+          <label className="vo-search">
+            <Search size={19} />
+            <input
+              type="search"
+              value={text}
+              aria-label="Поиск заказов"
+              placeholder="Поиск заказов"
+              onChange={(e) => type(e.target.value)}
+            />
+          </label>
+          <button
+            className="vo-square"
+            aria-label="Фильтры"
+            aria-pressed={hasFilter}
+            onClick={() => {
+              edit(filters)
+              show(true)
+            }}
+          >
+            <SlidersHorizontal size={20} />
+          </button>
+        </div>
+        {hasFilter && (
+          <button
+            className="vo-back"
+            aria-label="Сбросить фильтры"
+            onClick={() => {
+              apply(emptyFilters)
+              setPage(0)
+            }}
+          >
+            {[subcategory?.name || category?.name, filters.city, relevant ? 'Мои направления' : '']
+              .filter(Boolean)
+              .join(' · ')}
+            <X size={16} />
+          </button>
+        )}
+      </header>
+      {tab === 'available' && hidden > 0 && !active && (
+        <Link href="/pro" className="vo-note">
+          <LockKeyhole size={16} />
+          Ещё {hidden} · с PRO заказы видны на сутки раньше
+        </Link>
+      )}
+      <section className="vo-list" aria-label="Список заказов" aria-busy={pending}>
+        {orders.map((order) => (
+          <OrderGridCard
+            key={order.id}
+            order={order}
+            isClient={own}
+            responseCount={counts[order.id] || 0}
+            responded={tab === 'responses' || (!own && !!counts[order.id])}
+          />
+        ))}
+        {pending && (
+          <div className="vo-box vo-hint" role="status">
+            Загружаем заказы…
+          </div>
+        )}
+        {failed && (
+          <button className="vo-error" onClick={() => refresh((n) => n + 1)}>
+            Не удалось загрузить заказы. Повторить
+          </button>
+        )}
+        {!failed && !pending && !orders.length && (
+          <div className="vo-box vo-empty">
+            <ClipboardList size={35} />
+            <h2>{active ? 'Заказы не найдены' : messages[tab] || 'Здесь будут ваши заказы'}</h2>
+            {active ? (
+              <button className="vo-back" onClick={reset}>
+                Сбросить поиск и фильтры
+              </button>
+            ) : master && !own && tab !== 'available' ? (
+              <button
+                className="vo-back"
+                onClick={() => {
+                  setTab('available')
+                  setPage(0)
+                }}
+              >
+                Смотреть доступные
+              </button>
+            ) : (
+              <Link href="/orders/new" className="vo-back">
+                Создать заказ
+              </Link>
+            )}
+          </div>
+        )}
+        {more && !pending && !failed && (
+          <button className="vo-back" ref={sentinel} onClick={() => setPage(page + 1)}>
+            Показать ещё
+          </button>
+        )}
+      </section>
+      {sheet && (
+        <Sheet title="Фильтры" close={() => show(false)}>
+          <div className="vo-field">
+            Категория и подкатегория
+            <OrderPicker
+              catalog={catalog}
+              allowParent
+              value={inputs.selection}
+              onChange={(selection) => edit({ ...inputs, selection })}
+            />
+          </div>
+          <label className="vo-field">
+            Город
+            <input
+              placeholder="Все города"
+              value={inputs.city}
+              onChange={(e) => edit({ ...inputs, city: e.target.value })}
+            />
+          </label>
+          {tab === 'available' && (
+            <label className="vo-inline">
+              <input
+                type="checkbox"
+                checked={inputs.relevant}
+                onChange={(e) => edit({ ...inputs, relevant: e.target.checked })}
+              />
+              Только мои подкатегории
+            </label>
+          )}
+          <div className="vo-row">
+            <button className="vo-back" onClick={() => edit(emptyFilters)}>
+              Сбросить
             </button>
             <button
-              type="button"
-              onClick={() => setShowFilters(false)}
-              className="w-full bg-[#e63946] text-white py-3 rounded-xl font-bold text-sm"
+              className="vo-primary"
+              onClick={() => {
+                setPage(0)
+                apply({ ...inputs, city: orderSearchText(inputs.city) })
+                show(false)
+              }}
             >
               Применить
             </button>
           </div>
-        </div>
+        </Sheet>
       )}
     </div>
   )

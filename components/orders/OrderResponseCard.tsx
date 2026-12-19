@@ -33,7 +33,7 @@ export default function OrderResponseCard({
   const when = response.created_at ? formatOrderDate(response.created_at) : ''
 
   return (
-    <div className="bg-white rounded-[14px] p-3 flex items-center gap-2.5 mb-2">
+    <div className="vo-box flex items-center gap-2.5 mb-2">
       <Link href={`/profile/${response.master_id}?returnTo=/orders/${orderId}`} className="flex-shrink-0">
         {master?.avatar_url ? (
           <Image
@@ -50,23 +50,24 @@ export default function OrderResponseCard({
         )}
       </Link>
       <div className="flex-1 min-w-0">
-        <p className="text-[12px] font-medium text-[#111] truncate">{master?.full_name || 'Мастер'}</p>
-        <p className="text-[10px] text-[#9ca3af] mt-0.5 truncate">
+        <p className="text-[14px] font-semibold text-[#111] truncate">{master?.full_name || 'Мастер'}</p>
+        <p className="text-[12px] text-[#626876] mt-0.5">
           {pricePart}
           {when ? ` · ${when}` : ''}
         </p>
+        {response.message && <p className="text-[13px] mt-1.5 whitespace-pre-wrap">{response.message}</p>}
       </div>
       {response.status === 'pending' && canAct && (
         <button
           type="button"
           onClick={onAccept}
-          className="flex-shrink-0 bg-brand-accent text-white text-[10px] font-medium px-2.5 py-1.5 rounded-lg"
+          className="vo-primary"
         >
           Принять
         </button>
       )}
       {response.status === 'accepted' && (
-        <span className="flex-shrink-0 text-[10px] font-medium text-[#22a85e]">Выбран</span>
+        <span className="flex-shrink-0 text-[12px] font-semibold text-[#187549]">Выбран</span>
       )}
     </div>
   )

@@ -59,8 +59,9 @@ export function formatOrderDate(dateStr: string): string {
 }
 
 export function pluralResponse(n: number): string {
-  if (n === 1) return 'отклик'
-  if (n < 5) return 'отклика'
+  if (n % 100 >= 11 && n % 100 <= 14) return 'откликов'
+  if (n % 10 === 1) return 'отклик'
+  if (n % 10 >= 2 && n % 10 <= 4) return 'отклика'
   return 'откликов'
 }
 

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { tinkoffVerifyNotificationToken } from '@/lib/tinkoff'
 import { extendProByDays } from '@/lib/proSubscription'
 import { notifyUser } from '@/lib/notify'
+import { validOrderIds, validOrderPhotos, type Draft } from '@/lib/order-catalog'
 import { validateOrderFields } from '@/lib/order-validation'
 import { getClientIp, rateLimit, rateLimitResponse } from '@/lib/rate-limit'
 
@@ -114,9 +115,7 @@ export async function POST(request: Request) {
       })
       .eq('id', orderId)
 
-    const untilLabel = proUntil
-      ? new Date(proUntil).toLocaleDateString('ru-RU')
-      : `${days} дн.`
+    const untilLabel = proUntil ? new Date(proUntil).toLocaleDateString('ru-RU') : `${days} дн.`
     await notifyUser(admin, {
       userId: session.user_id,
       chatText: `PRO активирован ✅\n\nПодписка продлена на ${days} дн. (до ${untilLabel}).\nСпасибо за оплату!`,
@@ -127,17 +126,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ Success: true })
   }
 
-  const payload = session.payload as {
-    title?: string
-    description?: string
-    category?: string
-    location?: { city?: string; address?: string }
-    budget?: number | null
-    imageUrls?: string[]
-  }
-
+  const payload = (session.payload || {}) as Partial<Draft>
   const validated = validateOrderFields(payload)
-  if (!validated.ok) {
+  // Only sessions created by the previous release lack both IDs.
+  const legacy = !('category_id' in payload) && !('subcategory_id' in payload)
+  if (
+    !validated.ok ||
+    (!legacy &&
+      (!validOrderIds(payload.category_id, payload.subcategory_id) || !validOrderPhotos(payload.imageUrls)))
+  ) {
     await admin
       .from('payment_sessions')
       .update({ status: 'failed', updated_at: new Date().toISOString() })
@@ -146,6 +143,9 @@ export async function POST(request: Request) {
   }
 
   const orderData: Record<string, unknown> = {
+    ...(legacy
+      ? { id: session.id }
+      : { category_id: payload.category_id, subcategory_id: payload.subcategory_id }),
     client_id: session.user_id,
     title: validated.title,
     description: validated.description,

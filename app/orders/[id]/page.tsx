@@ -7,9 +7,12 @@ import { useAuth } from '@/app/providers'
 import { supabase, Order, OrderResponse } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import { CheckCircle, MapPin, MessageCircle } from '@/components/icons'
+import { orderPath } from '@/lib/order-catalog'
+import '../orders.css'
 import FilterIcon from '@/components/catalog/FilterIcon'
 import Link from 'next/link'
 import { formatRemaining, getCooldownRemainingMs, getMasterAccess } from '@/lib/masterAccess'
+import OrderCompletion from '@/components/orders/OrderCompletion'
 import OrderResponseCard from '@/components/orders/OrderResponseCard'
 import { STATUS_CONFIG, formatOrderDate } from '@/components/orders/order-utils'
 
@@ -55,6 +58,8 @@ export default function OrderPage() {
 
   useEffect(() => {
     if (params.id && user) {
+      setActiveImage(0)
+      setUserResponse(null)
       fetchOrder()
       fetchResponses()
       checkUserResponse()
@@ -266,7 +271,7 @@ export default function OrderPage() {
       orderCardMessage += `${order.description}\n\n`
       
       if (order.category) {
-        orderCardMessage += `🏷️ Категория: ${order.category}\n`
+        orderCardMessage += `🏷️ Категория: ${orderPath(order).join(' → ')}\n`
       }
       
       if (order.budget) {
@@ -375,6 +380,7 @@ export default function OrderPage() {
   const isOwnOrder = user.id === order.client_id
   const access = getMasterAccess(user)
   const isRestrictedMaster = user.role === 'master' && !disableMasterRestrictions && !access.isPro && !access.isTrial
+  const path = orderPath(order)
   const statusCfg = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.new
   const canActOnResponses =
     isOwnOrder &&
@@ -382,98 +388,63 @@ export default function OrderPage() {
     !order.selected_master_id
 
   const locationLabel =
-    (order as any).geocode_label ||
+    order.geocode_label ||
     [order.city, order.location].filter(Boolean).join(', ') ||
     'Адрес не указан'
   const hasCoords = typeof order.lat === 'number' && typeof order.lng === 'number'
 
   return (
-    <div className="min-h-screen bg-[#F4F4F4] max-w-lg mx-auto w-full pb-24">
+    <div className="vo">
       <Navbar />
-
-      <div className="bg-white px-3.5 pt-3 pb-3.5 border-b border-[#F0F0F0]">
-        <div className="flex items-center gap-2 mb-2.5">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="text-[#111] text-lg leading-none"
-            aria-label="Назад"
-          >
-            ←
-          </button>
-          <h1 className="text-[14px] font-medium text-[#111] flex-1 truncate">{order.title}</h1>
-          <span className={`text-[9px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${statusCfg.pill}`}>
-            {statusCfg.label}
-          </span>
+      <header className="vo-detail">
+        <div className="vo-row">
+          <button type="button" className="vo-back" onClick={()=>router.push(isOwnOrder&&user.role==='master'?'/orders?tab=mine':'/orders')} aria-label="Назад к заказам">← Заказы</button>
+          <span className={'vo-tag vo-'+order.status}>{statusCfg.label}</span>
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          <div className="bg-[#F4F4F4] rounded-[10px] py-2 px-1 text-center">
-            <p className="text-[12px] font-medium text-brand-accent leading-none">
-              {order.budget ? `до ${order.budget.toLocaleString('ru-RU')} ₽` : '—'}
-            </p>
-            <p className="text-[8px] text-[#9ca3af] mt-1">бюджет</p>
-          </div>
-          <div className="bg-[#F4F4F4] rounded-[10px] py-2 px-1 text-center">
-            <p className="text-[12px] font-medium text-[#111] leading-none">{responses.length}</p>
-            <p className="text-[8px] text-[#9ca3af] mt-1">откликов</p>
-          </div>
-          <div className="bg-[#F4F4F4] rounded-[10px] py-2 px-1 text-center">
-            <p className="text-[12px] font-medium text-[#111] leading-none">{formatOrderDate(order.created_at)}</p>
-            <p className="text-[8px] text-[#9ca3af] mt-1">размещён</p>
-          </div>
+        <div className="vo-branch"><FilterIcon path={path} size={20}/>{path.join(' › ')}</div>
+        <h1>{order.title}</h1>
+        <div className="vo-row">
+          <b>{order.budget ? `до ${order.budget.toLocaleString('ru-RU')} ₽` : 'По договорённости'}</b>
+          <span className="vo-hint">{formatOrderDate(order.created_at)}</span>
         </div>
-      </div>
-
+      </header>
       <div className="px-3.5 py-3.5">
         {images.length > 0 && (
           <div
             ref={imageContainerRef}
-            className="relative h-[160px] rounded-[14px] overflow-hidden bg-[#E8E8E8] mb-2.5"
+            className="relative aspect-[4/3] rounded-[14px] overflow-hidden bg-[#E8E8E8] mb-2.5"
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >
             <img
               src={images[activeImage]}
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover"
+              alt={`Фото заказа ${activeImage+1}`}
+              className="absolute inset-0 w-full h-full object-contain"
             />
             {images.length > 1 && (
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 bg-black/50 rounded-full px-2 max-w-full overflow-x-auto">
                 {images.map((_, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setActiveImage(idx)}
-                    className={`h-1 rounded-full ${idx === activeImage ? 'w-3.5 bg-white' : 'w-1 bg-white/50'}`}
-                  />
+                    aria-label={`Фото ${idx+1}`}
+                    aria-pressed={idx===activeImage}
+                    className="w-8 h-9 grid place-items-center shrink-0"
+                  ><span className={`h-1.5 rounded-full ${idx===activeImage?'w-4 bg-white':'w-1.5 bg-white/60'}`}/></button>
                 ))}
               </div>
             )}
           </div>
         )}
 
-        <div className="bg-white rounded-[14px] p-3.5 mb-2.5">
-          <p className="text-[11px] font-medium text-[#9ca3af] uppercase mb-1.5">Описание</p>
-          <p className="text-[12px] text-[#374151] leading-relaxed mb-2.5 whitespace-pre-wrap">{order.description}</p>
-          {order.category && (
-            <span className="inline-flex items-center gap-1.5 bg-[#F4F4F4] text-[#374151] text-[10px] px-2.5 py-1 rounded-full">
-              <FilterIcon path={[order.category]} size={14} />
-              {order.category}
-            </span>
-          )}
+        <div className="vo-box mb-3">
+          <h2>Описание</h2>
+          <p className="vo-description">{order.description}</p>
+          {hasCoords ? <button className="vo-location" type="button" onClick={()=>setShowOrderMapModal(true)}>
+            <MapPin size={18}/>{locationLabel} · На карте
+          </button> : <div className="vo-location"><MapPin size={18}/>{locationLabel}</div>}
         </div>
-
-        <button
-          type="button"
-          onClick={() => hasCoords && setShowOrderMapModal(true)}
-          className="w-full bg-white rounded-[14px] p-3.5 mb-3.5 flex items-center gap-2.5 text-left"
-        >
-          <MapPin size={18} className="text-brand-accent flex-shrink-0" />
-          <div className="min-w-0">
-            <p className="text-[11px] text-[#9ca3af] mb-0.5">Место выполнения</p>
-            <p className="text-[12px] text-[#111] font-medium truncate">{locationLabel}</p>
-          </div>
-        </button>
 
         {!isOwnOrder && user.role === 'master' && (order.status === 'open' || order.status === 'new') && !order.selected_master_id && (
           <div className="bg-white rounded-[14px] p-3.5 mb-3.5">
@@ -517,7 +488,7 @@ export default function OrderPage() {
                   }
                   setShowResponseModal(true)
                 }}
-                className="w-full bg-brand-accent text-white text-[13px] font-medium py-2.5 rounded-[10px]"
+                className="vo-primary w-full"
               >
                 Откликнуться
               </button>
@@ -525,7 +496,7 @@ export default function OrderPage() {
           </div>
         )}
 
-        {!isOwnOrder && user.role === 'master' && order.status !== 'open' && order.status !== 'new' && (
+        {!isOwnOrder && user.role === 'master' && order.selected_master_id !== user.id && order.status !== 'open' && order.status !== 'new' && (
           <div className="bg-white rounded-[14px] p-3.5 mb-3.5 text-center text-[12px] text-[#9ca3af]">
             {order.status === 'in_progress'
               ? 'На этот заказ уже найден исполнитель'
@@ -544,9 +515,10 @@ export default function OrderPage() {
           </button>
         )}
 
+        <OrderCompletion order={order} actor={user.id} reload={fetchOrder} />
         {isOwnOrder && (
           <>
-            <p className="text-[12px] font-medium text-[#111] mb-2">
+            <p className="text-[16px] font-semibold text-[#111] mb-3">
               Отклики мастеров · {responses.length}
             </p>
             {responses.length === 0 ? (

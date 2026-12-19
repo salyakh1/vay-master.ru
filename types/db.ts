@@ -234,6 +234,9 @@ export interface Order {
   client_id: string
   title: string
   description: string
+  category_id?: string | null
+  subcategory_id?: string | null
+  subcategory_name?: string | null
   category: string
   location: string
   city?: string

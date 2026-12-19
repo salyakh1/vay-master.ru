@@ -70,7 +70,7 @@ export default function StepClientTask({ index, total, onBack, onFinish }: Onboa
 
       <button
         type="button"
-        onClick={() => onFinish('/orders/new')}
+        onClick={() => onFinish(trimmed ? `/orders/new?q=${encodeURIComponent(trimmed)}` : '/orders/new')}
         className="mt-6 w-full rounded-2xl bg-white p-4 shadow-sm flex items-center gap-3 text-left active:scale-[0.99]"
       >
         <span className="w-11 h-11 rounded-xl bg-[#fdf2f1] text-brand-accent flex items-center justify-center shrink-0">
