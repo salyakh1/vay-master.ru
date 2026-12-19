@@ -53,6 +53,7 @@ import ProfileServicesRow from '@/components/profile/ProfileServicesRow'
 import ProfileServicesSheet, { type PricedServiceItem } from '@/components/profile/ProfileServicesSheet'
 import ProfileReviewsPreview from '@/components/profile/ProfileReviewsPreview'
 import SellerProductsSection from '@/components/profile/SellerProductsSection'
+import OwnerProfileView from '@/components/profile/OwnerProfileView'
 import { isServicePriceUnit } from '@/lib/service-price'
 
 const StoreLocationMapModal = dynamic(() => import('@/components/StoreLocationMapModal'), { ssr: false })
@@ -67,6 +68,7 @@ export default function ProfilePage() {
   const { user: currentUser, loading: authLoading } = useAuth()
   const [profile, setProfile] = useState<User | null>(null)
   const [portfolioItems, setPortfolioItems] = useState<PortfolioItem[]>([])
+  const [portfolioCount, setPortfolioCount] = useState<number | null>(null)
   const [selectedPortfolioIndex, setSelectedPortfolioIndex] = useState<number | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -77,7 +79,9 @@ export default function ProfilePage() {
   const [followLoading, setFollowLoading] = useState(false)
   const [followersCount, setFollowersCount] = useState<number>(0)
   const [followingCount, setFollowingCount] = useState<number>(0)
+  const [followCountsReady, setFollowCountsReady] = useState(false)
   const [productsCount, setProductsCount] = useState<number>(0)
+  const [productsCountReady, setProductsCountReady] = useState(false)
   const [masterOrdersCount, setMasterOrdersCount] = useState<number>(0)
   const [showFollowModal, setShowFollowModal] = useState<'followers' | 'following' | null>(null)
   const [followList, setFollowList] = useState<User[]>([])
@@ -125,7 +129,10 @@ export default function ProfilePage() {
     if (authLoading) return
     setPortfolioFetched(false)
     setReviewsFetched(false)
+    setFollowCountsReady(false)
+    setProductsCountReady(false)
     setPortfolioItems([])
+    setPortfolioCount(null)
     setMasterReviews([])
     setProductReviews([])
     fetchProfile()
@@ -274,7 +281,7 @@ export default function ProfilePage() {
           .eq('profile_id', profileId),
         supabase
           .from('profile_services')
-          .select('id, price, price_unit, service:services(id, name, slug, subcategory_id)')
+          .select('id, price, price_unit, service:services(id, name, slug, subcategory_id, subcategory:subcategories(id, name, category:categories(id, name)))')
           .eq('profile_id', profileId),
       ])
       const subs = (subRows || [])
@@ -284,12 +291,17 @@ export default function ProfilePage() {
         .map((row: any) => {
           const svc = row.service
           if (!svc?.id) return null
+          const subcategory = svc.subcategory
+          const categoryName = subcategory?.category?.name
+          const path = [categoryName, subcategory?.name].filter(Boolean).join(' → ')
           return {
             id: svc.id,
-            name: svc.name,
+            name: path ? `${svc.name} · ${subcategory?.name || categoryName}` : svc.name,
             price: row.price != null ? Number(row.price) : null,
             price_unit: isServicePriceUnit(row.price_unit) ? row.price_unit : null,
             profileServiceId: row.id as string,
+            path: path || undefined,
+            incomplete: !svc.subcategory_id || !subcategory?.name,
           } satisfies PricedServiceItem
         })
         .filter(Boolean) as PricedServiceItem[]
@@ -427,10 +439,12 @@ export default function ProfilePage() {
       ])
       setFollowersCount(followersRes.count ?? 0)
       setFollowingCount(followingRes.count ?? 0)
+      setFollowCountsReady(true)
     } catch (error) {
       console.error('Error fetching follow counts:', error)
       setFollowersCount(0)
       setFollowingCount(0)
+      setFollowCountsReady(true)
     }
   }
 
@@ -588,6 +602,7 @@ export default function ProfilePage() {
       if (error) throw error
       const list = (data as PortfolioItem[]) || []
       setPortfolioHasMore(list.length === PROFILE_ITEMS_PER_PAGE && (count ?? 0) > page * PROFILE_ITEMS_PER_PAGE)
+      if (!append) setPortfolioCount(count ?? list.length)
       if (append) {
         setPortfolioItems((prev) => [...prev, ...list])
         setPortfolioPage((p) => p + 1)
@@ -680,6 +695,7 @@ export default function ProfilePage() {
       
       setFollowersCount(followersCount ?? 0)
       setProductsCount(productsCount ?? 0)
+      setProductsCountReady(true)
       
       // Обновляем статистику в профиле (для отображения)
       if (profile && profile.role === 'seller') {
@@ -692,6 +708,7 @@ export default function ProfilePage() {
       console.error('Error fetching seller stats:', error)
       setFollowersCount(0)
       setProductsCount(0)
+      setProductsCountReady(true)
     }
   }
 
@@ -977,7 +994,113 @@ export default function ProfilePage() {
           </div>
           )}
 
-          {/* Profile Tab Content */}
+          {isOwnProfile ? (
+            <OwnerProfileView
+              key={`${profile.id}-${profile.role}`}
+              profile={profile}
+              roleLabel={roleLabels[displayRole as keyof typeof roleLabels] || roleLabels.client}
+              currentUser={currentUser!}
+              followersCount={followCountsReady ? followersCount : null}
+              followingCount={followCountsReady ? followingCount : null}
+              productsCount={profile.role === 'seller' ? (productsCountReady ? productsCount : null) : null}
+              stories={profileStories}
+              services={profileServices}
+              subcategoryFallback={profileSubcategories.map((s) => ({
+                id: s.id,
+                name: s.name,
+                path: [s.category?.name, s.name].filter(Boolean).join(' → '),
+              }))}
+              reviews={profile.role === 'seller' ? sellerReviews : masterReviews}
+              reviewsCount={
+                profile.role === 'seller'
+                  ? profile.seller_reviews_count ?? sellerReviews.length
+                  : profile.master_reviews_count ?? masterReviews.length
+              }
+              reviewsLoading={reviewsLoading && !reviewsFetched}
+              reviewsExpanded={reviewsExpanded}
+              reviewsSectionRef={reviewsSectionRef}
+              sellerReviews={sellerReviews}
+              productReviews={productReviews}
+              replyingToReview={replyingToReview}
+              onReply={(reviewId) => setReplyingToReview(replyingToReview === reviewId ? null : reviewId)}
+              onCancelReply={() => setReplyingToReview(null)}
+              onReplySuccess={() => {
+                setReplyingToReview(null)
+                const id = Array.isArray(params.id) ? params.id[0] : params.id
+                if (!id) return
+                if (profile.role === 'seller') {
+                  fetchSellerReviews(id)
+                  fetchProductReviews(id)
+                } else {
+                  fetchMasterReviews(id)
+                }
+              }}
+              onDeleteReview={async (reviewId, kind) => {
+                if (!confirm(kind === 'master' ? 'Вы уверены, что хотите удалить отзыв?' : 'Удалить отзыв?')) return
+                const table = kind === 'master' ? 'master_reviews' : kind === 'seller' ? 'seller_reviews' : 'product_reviews'
+                const { error } = await supabase.from(table).delete().eq('id', reviewId)
+                if (error) {
+                  alert('Ошибка при удалении отзыва')
+                  return
+                }
+                const id = Array.isArray(params.id) ? params.id[0] : params.id
+                if (!id) return
+                if (kind === 'product') {
+                  fetchProductReviews(id)
+                  fetchSellerStats(id)
+                } else if (kind === 'seller') {
+                  fetchSellerReviews(id)
+                  fetchProfile()
+                } else {
+                  fetchMasterReviews(id)
+                  fetchProfile()
+                }
+              }}
+              portfolioItems={portfolioItems}
+              portfolioCount={portfolioCount}
+              portfolioHasMore={portfolioHasMore}
+              portfolioSectionRef={portfolioSectionRef}
+              portfolioLoadMoreRef={portfolioLoadMoreSentinelRef}
+              products={products}
+              productsHasMore={productsHasMore}
+              productsLoadMoreRef={productsLoadMoreSentinelRef}
+              onFollowers={() => setShowFollowModal('followers')}
+              onFollowing={() => setShowFollowModal('following')}
+              onOpenServices={() => setShowServicesSheet(true)}
+              onShowAllReviews={() => {
+                setReviewsExpanded((open) => !open)
+                if (!reviewsFetched) {
+                  setReviewsFetched(true)
+                  const id = Array.isArray(params.id) ? params.id[0] : params.id
+                  if (!id) return
+                  if (profile.role === 'master') fetchMasterReviews(id)
+                  if (profile.role === 'seller') {
+                    fetchSellerReviews(id)
+                    fetchProductReviews(id)
+                  }
+                }
+              }}
+              onPortfolioClick={(_item, index) => setSelectedPortfolioIndex(index)}
+              onLoadMorePortfolio={() => void loadMorePortfolio()}
+              onShowStoreMap={() => setShowStoresMap(true)}
+              onStoryCreated={() => {
+                const id = Array.isArray(params.id) ? params.id[0] : params.id
+                if (id) fetchProfileStories(id)
+              }}
+              extraContent={
+                profile.role === 'master' ? (
+                  <AdSlot
+                    type="PROFILE_RELATED"
+                    context={{
+                      masterId: profile.id,
+                      specialization: profile.specialization || profileSubcategories[0]?.name || undefined,
+                    }}
+                  />
+                ) : null
+              }
+            />
+          ) : (
+            <>
               <ProfileStrictHeader
                 profile={profile}
                 displayRoleLabel={roleLabels[displayRole as keyof typeof roleLabels] || roleLabels.client}
@@ -1018,7 +1141,7 @@ export default function ProfilePage() {
                   <ProfileServicesRow
                     serviceNames={
                       profileServices.length > 0
-                        ? profileServices.map((s) => s.name)
+                        ? profileServices.map((s) => (s.path ? `${s.name}` : s.name))
                         : profileSubcategories.map((s) => s.name)
                     }
                     onClick={() => setShowServicesSheet(true)}
@@ -1028,7 +1151,11 @@ export default function ProfilePage() {
                     services={
                       profileServices.length > 0
                         ? profileServices
-                        : profileSubcategories.map((s) => ({ id: s.id, name: s.name }))
+                        : profileSubcategories.map((s) => ({
+                            id: s.id,
+                            name: s.name,
+                            path: [s.category?.name, s.name].filter(Boolean).join(' → '),
+                          }))
                     }
                     isOwnProfile={isOwnProfile && profileServices.length > 0}
                     onPricesChange={setProfileServices}
@@ -1521,7 +1648,26 @@ export default function ProfilePage() {
                   {portfolioHasMore && <div ref={portfolioLoadMoreSentinelRef} className="h-4" aria-hidden />}
                 </div>
               )}
+            </>
+          )}
 
+          {isOwnProfile && profile.role === 'master' && (
+            <ProfileServicesSheet
+              open={showServicesSheet}
+              services={
+                profileServices.length > 0
+                  ? profileServices
+                  : profileSubcategories.map((s) => ({
+                      id: s.id,
+                      name: s.name,
+                      path: [s.category?.name, s.name].filter(Boolean).join(' → '),
+                    }))
+              }
+              isOwnProfile={profileServices.length > 0}
+              onPricesChange={setProfileServices}
+              onClose={() => setShowServicesSheet(false)}
+            />
+          )}
 
           {/* Portfolio Gallery Modal */}
           {selectedPortfolioIndex !== null && portfolioItems.length > 0 && (

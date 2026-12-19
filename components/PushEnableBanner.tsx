@@ -67,7 +67,14 @@ export default function PushEnableBanner() {
   }
 
   return (
-    <div className="fixed bottom-20 left-3 right-3 z-[60] max-w-lg mx-auto md:bottom-6">
+    <div
+      className="fixed left-3 right-3 z-[60] max-w-lg mx-auto"
+      style={{
+        bottom: 'calc(64px + env(safe-area-inset-bottom, 0px) + 10px)',
+        maxHeight: 'calc(100svh - 64px - env(safe-area-inset-bottom, 0px) - 24px)',
+        overflow: 'auto',
+      }}
+    >
       <div className="bg-[#1c1c1e] text-white rounded-2xl shadow-lg border border-white/10 px-4 py-3.5 flex flex-col gap-2.5">
         <p className="text-[13px] font-semibold leading-snug">
           Включить уведомления?

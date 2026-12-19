@@ -29,9 +29,10 @@ export async function getInitialMastersForSearch(opts?: {
       .order('master_rating', { ascending: false, nullsFirst: false })
       .range(0, limit - 1)
 
-    if (opts?.q?.trim()) {
-      const q = opts.q.trim()
-      query = query.or(`full_name.ilike.%${q}%,description.ilike.%${q}%`)
+    if (opts?.q?.trim() || opts?.category) {
+      // Текстовый и категорийный поиск считает клиент через /api/search/masters,
+      // чтобы SSR не подмешивал совпадения по имени или описанию.
+      return { items: [], total: 0 }
     }
 
     const { data, count, error } = await query

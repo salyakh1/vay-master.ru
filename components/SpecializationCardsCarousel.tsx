@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
-import { Briefcase, User } from '@/components/icons'
+import { User } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
 export interface SpecializationWithCount {
   id: string
   name: string
@@ -31,15 +32,10 @@ export default function SpecializationCardsCarousel({
   const [items, setItems] = useState<SpecializationWithCount[]>(hasInitial ? initialCategories : [])
   const [totalMasters, setTotalMasters] = useState<number | null>(hasInitial ? (initialTotalMasters ?? null) : null)
   const [loading, setLoading] = useState(false)
-  const [failedImages, setFailedImages] = useState<Set<string>>(new Set())
   const [contentFadedIn, setContentFadedIn] = useState(!!hasInitial)
   const [fetchStarted, setFetchStarted] = useState(!!hasInitial)
   const scrollRef = useRef<HTMLDivElement>(null)
   const sectionRef = useRef<HTMLElement>(null)
-
-  const markImageFailed = (id: string) => {
-    setFailedImages((prev) => new Set(prev).add(id))
-  }
 
   // Наблюдатель: запускаем загрузку только когда секция попадает в viewport
   useEffect(() => {
@@ -129,20 +125,7 @@ export default function SpecializationCardsCarousel({
               className="relative w-full bg-bg-secondary flex items-center justify-center overflow-hidden"
               style={{ height: imageSize }}
             >
-              {!failedImages.has(spec.id) && spec.image_url ? (
-                <img
-                  src={spec.image_url}
-                  alt=""
-                  width={imageSize}
-                  height={imageSize}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover"
-                  onError={() => markImageFailed(spec.id)}
-                />
-              ) : (
-                <Briefcase size={28} className="text-text-muted/80" strokeWidth={2} aria-hidden />
-              )}
+              <FilterIcon path={[spec.name]} size={40} className="text-slate-500" />
               <div className="absolute top-2 left-2 flex items-center gap-1 px-1.5 py-0.5 rounded bg-bg-card/95 text-text-muted text-xs font-medium">
                 <User size={11} strokeWidth={2} />
                 <span>{formatCount(spec.masters_count)}</span>

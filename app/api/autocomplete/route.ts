@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { getClientIp, rateLimit, rateLimitResponse } from '@/lib/rate-limit'
+import { clarifySuggestions, parseSearchDomain, resolveCatalogSearch } from '@/lib/search-resolve'
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false } }
+)
 
 export const dynamic = 'force-dynamic'
 
@@ -10,10 +18,11 @@ export async function GET(request: NextRequest) {
 
   try {
     const searchParams = request.nextUrl.searchParams
-    const query = (searchParams.get('q') || '').trim().toLowerCase()
+    const query = (searchParams.get('q') || '').trim()
     const type = searchParams.get('type') || 'all'
     const forSearch = searchParams.get('for') === 'search'
     const forProducts = searchParams.get('for') === 'products'
+    const selectedDomain = parseSearchDomain(searchParams.get('domain'))
 
     if (!query || query.length < 2) {
       return NextResponse.json(
@@ -58,40 +67,35 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ suggestions })
     }
 
-    // Режим «поиск мастеров»: 1 подсказка (категория/подкатегория) + 3 услуги (с названием категории)
+    // Режим «поиск мастеров»: каталожные подсказки с путём и ID
     if (forSearch) {
-      const mainList: Array<{ id: string; name: string; type: 'category' | 'subcategory' }> = []
-      const servicesList: Array<{ id: string; name: string; category_name: string | null }> = []
-
-      const [subRes, catRes, svcRes] = await Promise.all([
-        supabase.from('subcategories').select('id, name').ilike('name', `%${query}%`).limit(1),
-        supabase.from('categories').select('id, name').ilike('name', `%${query}%`).limit(1),
-        supabase
-          .from('services')
-          .select('id, name, subcategory:subcategories(id, category:categories(id, name))')
-          .ilike('name', `%${query}%`)
-          .limit(3),
-      ])
-
-      if (subRes.data?.length) {
-        mainList.push(...subRes.data.map((s) => ({ id: s.id, name: s.name, type: 'subcategory' as const })))
-      }
-      if (catRes.data?.length && mainList.length === 0) {
-        mainList.push(...catRes.data.map((c) => ({ id: c.id, name: c.name, type: 'category' as const })))
-      }
-      if (svcRes.data?.length) {
-        for (const row of svcRes.data as any[]) {
-          const catName = row.subcategory?.category?.name ?? null
-          servicesList.push({ id: row.id, name: row.name, category_name: catName })
-        }
-      }
-
-      const mainOne = mainList[0] ?? null
+      const resolved = await resolveCatalogSearch(supabaseAdmin, query, selectedDomain, 'suggest')
+      const catalogHits = resolved.hits.map((hit) => ({
+        id: hit.serviceId || hit.subcategoryId || hit.categoryId || hit.id,
+        name: hit.name,
+        label: hit.label,
+        path: hit.path,
+        type: hit.type,
+        category_id: hit.categoryId || null,
+        subcategory_id: hit.subcategoryId || null,
+        service_id: hit.serviceId || null,
+        category_name: hit.path,
+        domain: hit.domain || null,
+      }))
       const suggestions = [
-        ...(mainOne ? [{ id: mainOne.id, name: mainOne.name, type: mainOne.type, category_name: null as string | null }] : []),
-        ...servicesList.map((s) => ({ id: s.id, name: s.name, type: 'service' as const, category_name: s.category_name })),
+        ...(resolved.clarify && !selectedDomain ? clarifySuggestions() : []),
+        ...catalogHits,
       ]
-      return NextResponse.json({ suggestions, main: mainOne, services: servicesList })
+      const mainOne = catalogHits.find((hit) => hit.type === 'subcategory' || hit.type === 'category') ?? null
+      const servicesList = catalogHits.filter((hit) => hit.type === 'service')
+      return NextResponse.json({
+        suggestions,
+        main: mainOne,
+        services: servicesList,
+        clarify: resolved.clarify && !selectedDomain,
+        conflict: resolved.conflict,
+        domain: resolved.domain || null,
+      })
     }
 
     const suggestions: Array<{
@@ -105,6 +109,13 @@ export async function GET(request: NextRequest) {
         | 'subcategory'
         | 'product_category'
         | 'product_subcategory'
+        | 'clarify'
+      path?: string
+      label?: string
+      category_id?: string
+      subcategory_id?: string
+      service_id?: string
+      domain?: string
     }> = []
 
     // Поиск мастеров
@@ -155,48 +166,37 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Поиск услуг
+    // Поиск услуг и веток каталога по общим правилам
     if (type === 'all' || type === 'master') {
       try {
-        const { data: services } = await supabase
-          .from('services')
-          .select('id, name')
-          .ilike('name', `%${query}%`)
-          .limit(5)
-
-        if (services) {
+        const resolved = await resolveCatalogSearch(supabaseAdmin, query, selectedDomain, 'suggest')
+        if (resolved.clarify && !selectedDomain) {
           suggestions.push(
-            ...services.map((s) => ({
-              id: s.id,
-              name: s.name,
-              type: 'service' as const,
+            ...clarifySuggestions().map((hit) => ({
+              id: hit.id,
+              name: hit.name,
+              type: 'clarify' as const,
+              path: hit.path,
+              domain: hit.domain,
             }))
           )
         }
-      } catch (error) {
-        console.error('Error fetching services:', error)
-      }
-    }
-
-    // Поиск категорий и подкатегорий мастеров
-    if (type === 'all' || type === 'master') {
-      try {
-        const [catRes, subRes] = await Promise.all([
-          supabase.from('categories').select('id, name').ilike('name', `%${query}%`).limit(3),
-          supabase.from('subcategories').select('id, name').ilike('name', `%${query}%`).limit(3),
-        ])
-        if (catRes.data?.length) {
-          suggestions.push(
-            ...catRes.data.map((c) => ({ id: c.id, name: c.name, type: 'category' as const }))
-          )
-        }
-        if (subRes.data?.length) {
-          suggestions.push(
-            ...subRes.data.map((s) => ({ id: s.id, name: s.name, type: 'subcategory' as const }))
-          )
+        for (const hit of resolved.hits) {
+          if (hit.type === 'clarify') continue
+          suggestions.push({
+            id: hit.serviceId || hit.subcategoryId || hit.categoryId || hit.id,
+            name: hit.name,
+            type: hit.type,
+            path: hit.path,
+            label: hit.label,
+            category_id: hit.categoryId,
+            subcategory_id: hit.subcategoryId,
+            service_id: hit.serviceId,
+            domain: hit.domain,
+          })
         }
       } catch (error) {
-        console.error('Error fetching categories/subcategories:', error)
+        console.error('Error fetching catalog suggestions:', error)
       }
     }
 

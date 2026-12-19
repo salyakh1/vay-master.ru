@@ -6,6 +6,8 @@ import { useAuth } from '@/app/providers'
 import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import { ArrowLeft, Image as ImageIcon, X } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
+import { iconPathFromSuggestion } from '@/lib/catalog-icons'
 import Link from 'next/link'
 import OrderPaymentModal from '@/components/OrderPaymentModal'
 import OrderLocationPicker from '@/components/OrderLocationPicker'
@@ -45,11 +47,20 @@ function NewOrderForm() {
   const searchParams = useSearchParams()
   const { user, loading: authLoading } = useAuth()
   const masterId = searchParams.get('master')
-  const prefilledTitle = searchParams.get('title') ?? ''
+  const prefilledTitle = searchParams.get('title') ?? searchParams.get('q') ?? ''
+  const prefilledService = searchParams.get('service') ?? ''
+  const prefilledDomain = searchParams.get('domain') ?? ''
 
   const [title, setTitle] = useState(prefilledTitle)
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(searchParams.get('q') ?? '')
   const [category, setCategory] = useState('')
+  const [selectedServiceId, setSelectedServiceId] = useState(prefilledService)
+  const [selectedServiceLabel, setSelectedServiceLabel] = useState('')
+  const [orderDomain, setOrderDomain] = useState(prefilledDomain)
+  const [orderSuggestions, setOrderSuggestions] = useState<Array<{ id: string; name: string; path?: string; type: string; category_id?: string | null; subcategory_id?: string | null; service_id?: string | null; domain?: string | null; label?: string }>>([])
+  const [orderClarify, setOrderClarify] = useState(false)
+  const [matchPreview, setMatchPreview] = useState<{ total: number; names: string[] } | null>(null)
+  const [floorHint, setFloorHint] = useState(false)
   const [location, setLocation] = useState<{ city: string; address: string } | null>(null)
   const [budget, setBudget] = useState('')
   const [files, setFiles] = useState<File[]>([])
@@ -78,7 +89,13 @@ function NewOrderForm() {
           console.error('Error fetching categories:', error)
           setCategories([])
         } else {
-          setCategories((data || []) as Array<{ id: string; name: string; slug: string }>)
+          const list = (data || []) as Array<{ id: string; name: string; slug: string }>
+          setCategories(list)
+          const categoryParam = searchParams.get('category')
+          if (categoryParam) {
+            const found = list.find((c) => c.id === categoryParam || c.name === categoryParam)
+            if (found) setCategory(found.name)
+          }
         }
       } catch (error) {
         console.error('Error fetching categories:', error)
@@ -91,7 +108,7 @@ function NewOrderForm() {
     if (user) {
       fetchCategories()
     }
-  }, [user])
+  }, [user, searchParams])
 
   useEffect(() => {
     fetch('/api/payment/order-settings')
@@ -128,6 +145,54 @@ function NewOrderForm() {
       router.push(loginUrl('/orders/new'))
     }
   }, [authLoading, user, router])
+
+  useEffect(() => {
+    const source = `${title} ${description}`.trim()
+    setFloorHint(/этаж/i.test(source))
+    if (source.length < 2) {
+      setOrderSuggestions([])
+      setOrderClarify(false)
+      return
+    }
+    const ctrl = new AbortController()
+    const t = setTimeout(() => {
+      const domainParam = orderDomain ? `&domain=${encodeURIComponent(orderDomain)}` : ''
+      fetch(`/api/autocomplete?q=${encodeURIComponent(source)}&for=search${domainParam}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : { suggestions: [] }))
+        .then((data) => {
+          setOrderSuggestions(data.suggestions || [])
+          setOrderClarify(!!data.clarify)
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setOrderSuggestions([])
+        })
+    }, 300)
+    return () => {
+      clearTimeout(t)
+      ctrl.abort()
+    }
+  }, [title, description, orderDomain])
+
+  useEffect(() => {
+    if (!selectedServiceId && !title.trim()) {
+      setMatchPreview(null)
+      return
+    }
+    const params = new URLSearchParams()
+    if (title.trim()) params.set('q', title.trim())
+    if (selectedServiceId) params.set('service', selectedServiceId)
+    if (orderDomain) params.set('domain', orderDomain)
+    fetch(`/api/orders/match-preview?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return
+        setMatchPreview({
+          total: data.total || 0,
+          names: (data.masters || []).map((m: { full_name?: string | null }) => m.full_name || 'Мастер').slice(0, 5),
+        })
+      })
+      .catch(() => setMatchPreview(null))
+  }, [selectedServiceId, title, orderDomain])
 
   const descriptionOk = description.trim().length >= MIN_DESCRIPTION_LENGTH
   const descriptionCharsLeft = MIN_DESCRIPTION_LENGTH - description.trim().length
@@ -427,6 +492,8 @@ function NewOrderForm() {
               {loadingCategories ? (
                 <div className="input text-text-secondary">Загрузка категорий...</div>
               ) : (
+                <div className="flex items-center gap-2">
+                  {category ? <FilterIcon path={[category]} size={28} className="text-slate-500" /> : null}
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -440,10 +507,71 @@ function NewOrderForm() {
                     </option>
                   ))}
                 </select>
+                </div>
               )}
               <p className="text-xs text-text-muted mt-1">
-                Выберите категорию заказа. Мастера этой категории получат уведомление.
+                Выберите категорию заказа. Пока в заказе хранится название категории; точная услуга проверяется отдельно и не публикуется без вашего подтверждения.
               </p>
+              {orderClarify && !orderDomain && (
+                <div className="mt-3">
+                  <p className="text-sm font-medium text-graphite-secondary mb-2">Где нужен мастер?</p>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setOrderDomain('home')} className="rounded-full border px-3 py-1.5 text-xs">
+                      Дома или в офисе
+                    </button>
+                    <button type="button" onClick={() => setOrderDomain('auto')} className="rounded-full border px-3 py-1.5 text-xs">
+                      В автомобиле
+                    </button>
+                  </div>
+                </div>
+              )}
+              {selectedServiceLabel && (
+                <p className="text-xs text-graphite-secondary mt-2">
+                  Выбрана услуга: {selectedServiceLabel}{' '}
+                  <button type="button" className="underline" onClick={() => { setSelectedServiceId(''); setSelectedServiceLabel('') }}>
+                    изменить
+                  </button>
+                </p>
+              )}
+              {orderSuggestions.length > 0 && (
+                <ul className="mt-2 border border-border-light rounded-xl overflow-hidden">
+                  {orderSuggestions.slice(0, 6).map((item) => (
+                    <li key={`${item.type}-${item.id}`}>
+                      <button
+                        type="button"
+                        className="w-full min-h-11 text-left px-3 py-2 hover:bg-bg-secondary flex items-center gap-2"
+                        onClick={() => {
+                          if (item.type === 'clarify' && item.domain) {
+                            setOrderDomain(item.domain)
+                            return
+                          }
+                          if (item.service_id) setSelectedServiceId(item.service_id)
+                          setSelectedServiceLabel(item.label || item.name)
+                          const catName = categories.find((c) => c.id === item.category_id)?.name
+                          if (catName) setCategory(catName)
+                        }}
+                      >
+                        {item.type !== 'clarify' ? (
+                          <FilterIcon path={iconPathFromSuggestion(item)} size={24} className="text-slate-500" />
+                        ) : null}
+                        <span className="min-w-0">
+                          <span className="block text-sm">{item.name}</span>
+                          <span className="block text-[11px] text-text-muted">{item.path || ''}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {floorHint && (
+                <p className="text-xs text-text-muted mt-2">В описании указан этаж. Проверьте, что он сохранён в тексте заказа.</p>
+              )}
+              {matchPreview && (
+                <p className="text-xs text-text-muted mt-2">
+                  Тестовый подбор без публикации: {matchPreview.total} мастер(ов)
+                  {matchPreview.names.length > 0 ? ` — ${matchPreview.names.join(', ')}` : ''}.
+                </p>
+              )}
             </div>
 
             <OrderLocationPicker value={location} onChange={setLocation} />

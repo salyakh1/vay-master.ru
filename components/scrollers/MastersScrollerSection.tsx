@@ -18,6 +18,7 @@ type MastersScrollerSectionProps = {
   category?: string
   subcategory?: string
   service?: string
+  domain?: string
   lat?: number | null
   lng?: number | null
   radiusKm?: number | null
@@ -35,6 +36,7 @@ export function MastersScrollerSection({
   category,
   subcategory,
   service,
+  domain,
   lat: latProp,
   lng: lngProp,
   radiusKm: radiusProp,
@@ -47,8 +49,8 @@ export function MastersScrollerSection({
   const cityLabel = city ?? location.city
 
   const deps = useMemo(
-    () => [q, city, category, subcategory, service, lat, lng, radiusKm],
-    [q, city, category, subcategory, service, lat, lng, radiusKm]
+    () => [q, city, category, subcategory, service, domain, lat, lng, radiusKm],
+    [q, city, category, subcategory, service, domain, lat, lng, radiusKm]
   )
 
   const fetcher = useCallback(
@@ -61,11 +63,12 @@ export function MastersScrollerSection({
         category,
         subcategory,
         service,
+        domain,
         lat,
         lng,
         radiusKm,
       }),
-    [q, city, category, subcategory, service, lat, lng, radiusKm]
+    [q, city, category, subcategory, service, domain, lat, lng, radiusKm]
   )
 
   const { items, total, loading, loadMore, remaining, hasMore } = useScrollerData(

@@ -182,7 +182,7 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[120] bg-black/80 flex items-center justify-center p-4">
       <div className="bg-bg-primary rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-bg-primary border-b border-border-color px-6 py-4 flex items-center justify-between">
           <h2 className="text-xl font-semibold text-graphite-secondary">Создать историю</h2>

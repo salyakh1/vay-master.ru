@@ -16,6 +16,7 @@ type SellerProductsSectionProps = {
   onShowMap?: () => void
   hasMore?: boolean
   loadMoreRef?: React.RefObject<HTMLDivElement | null>
+  embedded?: boolean
 }
 
 function CompactSellerProductCard({ product }: { product: Product }) {
@@ -54,6 +55,7 @@ export default function SellerProductsSection({
   onShowMap,
   hasMore,
   loadMoreRef,
+  embedded = false,
 }: SellerProductsSectionProps) {
   const [category, setCategory] = useState<string>('all')
   const [sortPriceAsc, setSortPriceAsc] = useState(true)
@@ -82,7 +84,7 @@ export default function SellerProductsSection({
   const countLabel = totalCount || products.length
 
   return (
-    <div className="bg-white mt-2 px-3.5 pt-3 pb-4">
+    <div className={embedded ? 'vm-card vm-panel' : 'bg-white mt-2 px-3.5 pt-3 pb-4'}>
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <p className="text-[13px] font-medium text-[#111111]">Товары · {countLabel}</p>
         {isOwnProfile && (

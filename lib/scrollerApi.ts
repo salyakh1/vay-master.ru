@@ -23,9 +23,22 @@ export type MastersFetchParams = {
   category?: string
   subcategory?: string
   service?: string
+  domain?: string
   lat?: number | null
   lng?: number | null
   radiusKm?: number | null
+}
+
+export type MastersFetchResult = {
+  items: MasterScrollerItem[]
+  total: number
+  hasMore: boolean
+  clarify?: boolean
+  conflict?: boolean
+  question?: string
+  matchedServiceIds?: string[]
+  emptyReason?: 'clarify' | 'no_masters' | 'no_match' | null
+  suggestions?: Array<{ id: string; name: string; label?: string; path?: string; type?: string; domain?: string | null }>
 }
 
 export type ProductsFetchParams = {
@@ -44,8 +57,8 @@ export type ProductsFetchParams = {
 
 export async function fetchMastersPage(
   params: MastersFetchParams
-): Promise<{ items: MasterScrollerItem[]; total: number; hasMore: boolean }> {
-  const { page, limit = SCROLLER_PAGE_SIZE, lat, lng, radiusKm, q, city, category, subcategory, service } =
+): Promise<MastersFetchResult> {
+  const { page, limit = SCROLLER_PAGE_SIZE, lat, lng, radiusKm, q, city, category, subcategory, service, domain } =
     params
 
   const sp = new URLSearchParams({ page: String(page), limit: String(limit) })
@@ -54,6 +67,7 @@ export async function fetchMastersPage(
   if (category) sp.set('category', category)
   if (subcategory) sp.set('subcategory', subcategory)
   if (service) sp.set('service', service)
+  if (domain) sp.set('domain', domain)
   if (lat != null && lng != null) {
     sp.set('lat', String(lat))
     sp.set('lng', String(lng))
@@ -68,11 +82,21 @@ export async function fetchMastersPage(
   }
 
   const res = await fetch(`/api/search/masters?${sp}`, { headers })
-  if (!res.ok) return { items: [], total: 0, hasMore: false }
+  if (!res.ok) throw new Error('search_failed')
   const data = await res.json()
   const items = (data.masters || []) as MasterScrollerItem[]
   const total = data.total ?? items.length
-  return { items, total, hasMore: !!data.hasMore }
+  return {
+    items,
+    total,
+    hasMore: !!data.hasMore,
+    clarify: !!data.clarify,
+    conflict: !!data.conflict,
+    question: data.question,
+    matchedServiceIds: data.matchedServiceIds || [],
+    emptyReason: data.emptyReason ?? null,
+    suggestions: data.suggestions || [],
+  }
 }
 
 export async function fetchProductsScrollerPage(

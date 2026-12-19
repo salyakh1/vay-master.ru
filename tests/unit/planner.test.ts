@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCalcLines } from '@/components/planner/planner-calculations'
+import { buildCalcLines, plannerAreas } from '@/components/planner/planner-calculations'
 import { buildEstimateShareText, buildOrderDraft } from '@/components/planner/planner-estimate'
 import { MATS_BY_SURFACE, defaultEnabledSurfaces, defaultSelections, pricesFromSelections } from '@/components/planner/planner-ui-data'
 import { defaultRoom, parseMeters, roomArea, roomsTotals } from '@/components/planner/planner-rooms'
@@ -100,6 +100,31 @@ describe('planner estimate → order', () => {
   it('builds calc lines for enabled surfaces with area', () => {
     expect(lines.length).toBeGreaterThan(0)
     expect(lines.every((l) => l.quantity > 0)).toBe(true)
+  })
+
+  it('subtracts a door and a window from wall area', () => {
+    const areas = plannerAreas({
+      objectType: 'room',
+      length: 4,
+      width: 3,
+      rooms: [],
+      wallHeight: 2.7,
+      floors: 1,
+      doors: 1,
+      windows: 1,
+    })
+    const gross = 14 * 2.7
+    expect(areas.floor).toBe(12)
+    expect(areas.walls).toBeCloseTo(gross - 0.9 * 2.1 - 1.2 * 1.4, 5)
+    expect(areas.roof).toBe(0)
+  })
+
+  it('adds cutting waste to materials and keeps labor on the real area', () => {
+    const floor = lines.find((l) => l.surface === 'floor')
+    expect(floor).toBeTruthy()
+    expect(floor?.quantity).toBe(12)
+    expect(floor?.materialTotal).toBe(Math.round(12 * 1.1 * (floor?.materialPrice || 0)))
+    expect(floor?.workTotal).toBe(Math.round(12 * (floor?.workPrice || 0)))
   })
 
   it('order description is long enough for paid order validation', () => {

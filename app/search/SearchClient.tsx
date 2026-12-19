@@ -15,8 +15,9 @@ import {
   Search,
   SlidersHorizontal,
   X,
-  getMasterCategoryIcon,
 } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
+import { iconPathFromSuggestion } from '@/lib/catalog-icons'
 import { MastersScrollerSection } from '@/components/scrollers/MastersScrollerSection'
 import { ProductsScrollerSection } from '@/components/scrollers/ProductsScrollerSection'
 import { MasterListCard, MasterListCardSkeleton } from '@/components/MasterListCard'
@@ -29,7 +30,8 @@ import StoriesCircle from '@/components/StoriesCircle'
 import RadiusSetupBanner from '@/components/RadiusSetupBanner'
 import { getProductCategoriesForSpecializations, getProductCategoriesForMasterSubcategorySlugs, getProductCategoriesForCategorySlugs } from '@/lib/specialization-product-mapping'
 import { trackFunnel } from '@/lib/track-funnel'
-import { PROBLEM_EXAMPLES, catalogQueryForProblem } from '@/lib/problem-query'
+import { PROBLEM_EXAMPLES } from '@/lib/problem-query'
+import type { SearchDomain } from '@/lib/search-intent'
 
 const RadiusPickerModal = dynamic(() => import('@/components/RadiusPickerModal'), { ssr: false })
 
@@ -61,6 +63,19 @@ export interface SearchContentProps {
   initialTotal?: number
 }
 
+type SearchSuggestion = {
+  id: string
+  name: string
+  type: string
+  label?: string
+  path?: string
+  category_name?: string | null
+  category_id?: string | null
+  subcategory_id?: string | null
+  service_id?: string | null
+  domain?: string | null
+}
+
 function SearchContent({
   initialBanners = null,
   initialMasters = null,
@@ -70,13 +85,16 @@ function SearchContent({
   const searchParams = useSearchParams()
   const { user } = useAuth()
   const [query, setQuery] = useState(searchParams.get('q') || '')
-  const [searchSuggestions, setSearchSuggestions] = useState<Array<{ id: string; name: string; type: string; category_name?: string | null }>>([])
+  const [searchSuggestions, setSearchSuggestions] = useState<SearchSuggestion[]>([])
   const [showSearchSuggestions, setShowSearchSuggestions] = useState(false)
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
+  const [suggestionIndex, setSuggestionIndex] = useState(-1)
   const searchInputWrapperRef = useRef<HTMLDivElement>(null)
   const cityInputWrapperRef = useRef<HTMLDivElement>(null)
   const autocompleteAbortRef = useRef<AbortController | null>(null)
   const cityAutocompleteAbortRef = useRef<AbortController | null>(null)
+  const listRequestSeq = useRef(0)
+  const boundQueryRef = useRef(searchParams.get('q') || '')
 
   const { lat, lng, radiusKm, radiusConfigured, radiusReady, city: userLocCity, locationReady, setRadiusKm, setOrigin } = useUserLocation()
   const [showRadiusModal, setShowRadiusModal] = useState(false)
@@ -99,10 +117,23 @@ function SearchContent({
     const s = searchParams.get('service') || ''
     return s ? s.split(',').map((id) => id.trim()).filter(Boolean) : []
   })
+  const [selectedDomain, setSelectedDomain] = useState<SearchDomain | ''>(() => {
+    const d = searchParams.get('domain')
+    return d === 'home' || d === 'auto' || d === 'yard' ? d : ''
+  })
+  const [selectedServiceLabel, setSelectedServiceLabel] = useState('')
+  const [clarifyNeeded, setClarifyNeeded] = useState(false)
+  const [conflictNeeded, setConflictNeeded] = useState(false)
+  const [emptyReason, setEmptyReason] = useState<'clarify' | 'no_masters' | 'no_match' | null>(null)
+  const [matchedServiceIds, setMatchedServiceIds] = useState<string[]>([])
   const [showFiltersModal, setShowFiltersModal] = useState(false)
   const [filterStepMasters, setFilterStepMasters] = useState<'category' | 'subcategory' | 'service'>('category')
+  const [draftCategory, setDraftCategory] = useState('')
+  const [draftSubcategory, setDraftSubcategory] = useState('')
+  const [draftServiceIds, setDraftServiceIds] = useState<string[]>([])
+  const [draftCity, setDraftCity] = useState('')
+  const [filterServiceQuery, setFilterServiceQuery] = useState('')
   const [categoriesForFilter, setCategoriesForFilter] = useState<Array<{ id: string; name: string; slug: string; image_url?: string | null; masters_count?: number }>>([])
-  const [filterImageFailed, setFilterImageFailed] = useState<Set<string>>(new Set())
   const [stories, setStories] = useState<Story[]>([])
   const [storiesLoading, setStoriesLoading] = useState(false)
 
@@ -120,7 +151,11 @@ function SearchContent({
     const svc = searchParams.get('service') || ''
     setSelectedServiceIds(svc ? svc.split(',').map((id) => id.trim()).filter(Boolean) : [])
     setCityFilter(searchParams.get('city') || '')
-  }, [searchParamsKey, searchParams])
+    const domain = searchParams.get('domain')
+    setSelectedDomain(domain === 'home' || domain === 'auto' || domain === 'yard' ? domain : '')
+    const radiusFromUrl = Number(searchParams.get('radius'))
+    if (Number.isFinite(radiusFromUrl) && radiusFromUrl > 0) setRadiusKm(radiusFromUrl)
+  }, [searchParamsKey, searchParams, setRadiusKm])
 
   useEffect(() => {
     void trackFunnel('view_search')
@@ -147,16 +182,18 @@ function SearchContent({
     if (selectedSubcategory) params.set('subcategory', selectedSubcategory)
     if (selectedServiceIds.length > 0) params.set('service', selectedServiceIds.join(','))
     if (cityFilter.trim()) params.set('city', cityFilter.trim())
+    if (selectedDomain) params.set('domain', selectedDomain)
+    if (radiusKm != null && radiusKm > 0) params.set('radius', String(radiusKm))
     const next = params.toString()
     const current = searchParams.toString()
     if (next !== current) {
       router.replace(next ? `/search?${next}` : '/search', { scroll: false })
     }
-  }, [query, selectedCategory, selectedSubcategory, selectedServiceIds, cityFilter, router, searchParams])
+  }, [query, selectedCategory, selectedSubcategory, selectedServiceIds, cityFilter, selectedDomain, radiusKm, router, searchParams])
 
   // Подсказки при вводе: 1 категория/подкатегория + 3 услуги (кровел → Кровельные работы + услуги)
   useEffect(() => {
-    const q = catalogQueryForProblem(query)
+    const q = query.trim()
     if (q.length < 2) {
       setSearchSuggestions([])
       setShowSearchSuggestions(false)
@@ -167,12 +204,16 @@ function SearchContent({
     autocompleteAbortRef.current = ctrl
     setLoadingSuggestions(true)
     const t = setTimeout(() => {
-      fetch(`/api/autocomplete?q=${encodeURIComponent(q)}&for=search`, { signal: ctrl.signal })
+      const domainParam = selectedDomain ? `&domain=${encodeURIComponent(selectedDomain)}` : ''
+      fetch(`/api/autocomplete?q=${encodeURIComponent(q)}&for=search${domainParam}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : { suggestions: [] }))
         .then((data) => {
           if (ctrl.signal.aborted) return
           setSearchSuggestions(data.suggestions || [])
           setShowSearchSuggestions((data.suggestions?.length || 0) > 0)
+          setSuggestionIndex(-1)
+          setClarifyNeeded(!!data.clarify)
+          setConflictNeeded(!!data.conflict)
         })
         .catch(() => {
           if (!ctrl.signal.aborted) setSearchSuggestions([])
@@ -185,11 +226,11 @@ function SearchContent({
       clearTimeout(t)
       ctrl.abort()
     }
-  }, [query])
+  }, [query, selectedDomain])
 
   // Подсказки городов при вводе в фильтре
   useEffect(() => {
-    const q = cityFilter.trim()
+    const q = (showFiltersModal ? draftCity : cityFilter).trim()
     if (q.length < 2) {
       setCitySuggestions([])
       setShowCitySuggestions(false)
@@ -219,7 +260,7 @@ function SearchContent({
       clearTimeout(t)
       ctrl.abort()
     }
-  }, [cityFilter])
+  }, [cityFilter, draftCity, showFiltersModal])
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -330,28 +371,37 @@ function SearchContent({
 
   const loadList = useCallback(
     async (pageNum: number, reset: boolean) => {
+      const seq = ++listRequestSeq.current
       if (reset) {
         setListLoading(true)
         setListError(null)
+        setListMasters([])
       } else setListLoadingMore(true)
       try {
         const result = await fetchMastersPage({
           page: pageNum,
           limit: LIST_PAGE_SIZE,
-          q: catalogQueryForProblem(query) || undefined,
+          q: query.trim() || undefined,
           city: cityFilter.trim() || undefined,
           category: selectedCategory || undefined,
           subcategory: selectedSubcategory || undefined,
           service: selectedServiceIds.length > 0 ? selectedServiceIds.join(',') : undefined,
+          domain: selectedDomain || undefined,
           lat,
           lng,
           radiusKm,
         })
+        if (seq !== listRequestSeq.current) return
         if (reset) setListMasters(result.items)
         else setListMasters((prev) => [...prev, ...result.items])
         setListTotal(result.total)
         setListPage(pageNum)
+        setClarifyNeeded(!!result.clarify)
+        setConflictNeeded(!!result.conflict)
+        setEmptyReason(result.emptyReason ?? null)
+        setMatchedServiceIds(result.matchedServiceIds || selectedServiceIds)
       } catch (error) {
+        if (seq !== listRequestSeq.current) return
         console.error('Error loading masters list:', error)
         if (reset) {
           setListMasters([])
@@ -359,8 +409,10 @@ function SearchContent({
           setListError('Не удалось загрузить мастеров. Проверьте соединение и попробуйте снова.')
         }
       } finally {
-        setListLoading(false)
-        setListLoadingMore(false)
+        if (seq === listRequestSeq.current) {
+          setListLoading(false)
+          setListLoadingMore(false)
+        }
       }
     },
     [
@@ -369,6 +421,7 @@ function SearchContent({
       selectedCategory,
       selectedSubcategory,
       selectedServiceIds,
+      selectedDomain,
       lat,
       lng,
       radiusKm,
@@ -423,19 +476,87 @@ function SearchContent({
     void loadList(1, true)
   }
 
-  const applySuggestion = (name: string) => {
-    setQuery(name)
+  const applySuggestion = (item: SearchSuggestion) => {
+    if (item.type === 'clarify' && (item.domain === 'home' || item.domain === 'auto' || item.domain === 'yard')) {
+      setSelectedDomain(item.domain)
+      setShowSearchSuggestions(false)
+      setSearchSuggestions([])
+      setClarifyNeeded(false)
+      return
+    }
+    const nextQuery = item.name
+    boundQueryRef.current = nextQuery
+    setQuery(nextQuery)
+    setSelectedCategory(item.category_id || '')
+    setSelectedSubcategory(item.subcategory_id || '')
+    setSelectedServiceIds(item.service_id ? [item.service_id] : [])
+    setSelectedServiceLabel(item.label || item.name)
+    if (item.domain === 'home' || item.domain === 'auto' || item.domain === 'yard') {
+      setSelectedDomain(item.domain)
+    }
     setShowSearchSuggestions(false)
     setSearchSuggestions([])
-    // Поиск запустится из useEffect по изменению query
+    setClarifyNeeded(false)
+  }
+
+  const clearSelectedService = () => {
+    setSelectedServiceIds([])
+    setSelectedServiceLabel('')
+    setSelectedSubcategory('')
+    boundQueryRef.current = ''
+  }
+
+  const openFilters = () => {
+    setDraftCategory(selectedCategory)
+    setDraftSubcategory(selectedSubcategory)
+    setDraftServiceIds(selectedServiceIds)
+    setDraftCity(cityFilter)
+    setFilterServiceQuery('')
+    if (selectedServiceIds.length > 0) setFilterStepMasters('service')
+    else if (selectedSubcategory) setFilterStepMasters('service')
+    else if (selectedCategory) setFilterStepMasters('subcategory')
+    else setFilterStepMasters('category')
+    setShowFiltersModal(true)
+  }
+
+  const applyDraftFilters = () => {
+    setSelectedCategory(draftCategory)
+    setSelectedSubcategory(draftSubcategory)
+    setSelectedServiceIds(draftServiceIds)
+    setCityFilter(draftCity)
+    setShowFiltersModal(false)
   }
 
   // Убираем проверку авторизации - неавторизованные могут видеть карточки мастеров
 
   const selectedCategoryNode = tree.find((c) => c.id === selectedCategory)
-  const subcategoriesForFilter = selectedCategoryNode?.subcategories || []
-  const selectedSubcategoryNode = subcategoriesForFilter.find((s) => s.id === selectedSubcategory)
-  const servicesForFilter = selectedSubcategoryNode?.services || []
+  const draftCategoryNode = tree.find((c) => c.id === draftCategory)
+  const subcategoriesForFilter = draftCategoryNode?.subcategories || []
+  const selectedSubcategoryNode = tree.flatMap((c) => c.subcategories).find((s) => s.id === selectedSubcategory)
+  const draftSubcategoryNode = subcategoriesForFilter.find((s) => s.id === draftSubcategory)
+  const servicesForFilter = draftSubcategoryNode?.services || []
+  const filterServiceHits = useMemo(() => {
+    const q = filterServiceQuery.trim().toLowerCase().replace(/ё/g, 'е')
+    if (q.length < 2) return []
+    const hits: Array<{ id: string; name: string; path: string; categoryId: string; subcategoryId: string }> = []
+    for (const cat of tree) {
+      for (const sub of cat.subcategories) {
+        for (const svc of sub.services) {
+          const hay = `${svc.name} ${sub.name} ${cat.name}`.toLowerCase().replace(/ё/g, 'е')
+          if (hay.includes(q)) {
+            hits.push({
+              id: svc.id,
+              name: svc.name,
+              path: `${cat.name} → ${sub.name}`,
+              categoryId: cat.id,
+              subcategoryId: sub.id,
+            })
+          }
+        }
+      }
+    }
+    return hits.slice(0, 20)
+  }, [filterServiceQuery, tree])
 
   // Категории/подкатегории товаров по выбранному фильтру (категория или подкатегория мастеров)
   const filterProductCategories = useMemo(() => {
@@ -462,11 +583,12 @@ function SearchContent({
   const chipCategories = categoriesForFilter.slice(0, 6)
 
   const scrollerFilters = {
-    q: catalogQueryForProblem(query) || undefined,
+    q: query.trim() || undefined,
     city: cityFilter.trim() || undefined,
     category: selectedCategory || undefined,
     subcategory: selectedSubcategory || undefined,
     service: selectedServiceIds.length > 0 ? selectedServiceIds.join(',') : undefined,
+    domain: selectedDomain || undefined,
     lat,
     lng,
     radiusKm,
@@ -495,11 +617,43 @@ function SearchContent({
               <input
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setQuery(next)
+                  if (boundQueryRef.current && next.trim() !== boundQueryRef.current.trim()) {
+                    setSelectedServiceIds([])
+                    setSelectedServiceLabel('')
+                    setSelectedCategory('')
+                    setSelectedSubcategory('')
+                    boundQueryRef.current = ''
+                  }
+                }}
                 onFocus={() => query.trim().length >= 2 && searchSuggestions.length > 0 && setShowSearchSuggestions(true)}
+                onKeyDown={(e) => {
+                  if (!showSearchSuggestions || searchSuggestions.length === 0) {
+                    if (e.key === 'Escape') setShowSearchSuggestions(false)
+                    return
+                  }
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    setSuggestionIndex((prev) => (prev + 1) % searchSuggestions.length)
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    setSuggestionIndex((prev) => (prev <= 0 ? searchSuggestions.length - 1 : prev - 1))
+                  } else if (e.key === 'Enter' && suggestionIndex >= 0) {
+                    e.preventDefault()
+                    applySuggestion(searchSuggestions[suggestionIndex])
+                  } else if (e.key === 'Escape') {
+                    setShowSearchSuggestions(false)
+                  }
+                }}
                 placeholder="Например: течёт кран"
                 className="flex-1 bg-transparent text-xs text-[#111] placeholder:text-[#bbb] outline-none min-w-0"
                 autoComplete="off"
+                role="combobox"
+                aria-expanded={showSearchSuggestions}
+                aria-controls="search-suggestions"
+                aria-autocomplete="list"
               />
             </div>
             {showSearchSuggestions && searchSuggestions.length > 0 && (
@@ -507,15 +661,25 @@ function SearchContent({
                 {loadingSuggestions ? (
                   <div className="px-3 py-2 text-xs text-[#888]">Загрузка…</div>
                 ) : (
-                  <ul className="py-0.5 max-h-[220px] overflow-y-auto">
-                    {searchSuggestions.map((item) => (
+                  <ul id="search-suggestions" className="py-0.5 max-h-[260px] overflow-y-auto" role="listbox">
+                    {searchSuggestions.map((item, index) => (
                       <li key={`${item.type}-${item.id}`}>
                         <button
                           type="button"
-                          onClick={() => applySuggestion(item.name)}
-                          className="w-full text-left px-3 py-1.5 hover:bg-[#f5f5f7] text-xs text-[#111]"
+                          onClick={() => applySuggestion(item)}
+                          className={`w-full text-left px-3 py-1.5 hover:bg-[#f5f5f7] ${
+                            suggestionIndex === index ? 'bg-[#f5f5f7]' : ''
+                          }`}
                         >
-                          {item.name}
+                          <span className="flex items-start gap-2 min-w-0">
+                            {(item.type === 'category' || item.type === 'subcategory' || item.type === 'service') && (
+                              <FilterIcon path={iconPathFromSuggestion(item)} size={16} className="text-slate-500 mt-0.5" />
+                            )}
+                            <span className="min-w-0">
+                              <span className="block text-xs text-[#111]">{item.name}</span>
+                              <span className="block text-[10px] text-[#888]">{item.path || item.label || item.category_name || ''}</span>
+                            </span>
+                          </span>
                         </button>
                       </li>
                     ))}
@@ -526,7 +690,7 @@ function SearchContent({
           </div>
           <button
             type="button"
-            onClick={() => setShowFiltersModal(true)}
+            onClick={openFilters}
             className={`flex-shrink-0 inline-flex items-center gap-1 rounded-[10px] px-2.5 py-2 text-[11px] font-semibold border ${
               hasActiveFilters
                 ? 'bg-[#fff1f2] border-brand-accent text-brand-accent'
@@ -537,6 +701,74 @@ function SearchContent({
             Фильтр{hasActiveFilters ? ' •' : ''}
           </button>
         </form>
+
+        {selectedServiceIds.length > 0 && (
+          <div className="flex items-center gap-2 mb-2 pl-8">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1f2] border border-brand-accent px-2.5 py-1 text-[10px] text-brand-accent font-medium">
+              <FilterIcon
+                path={[
+                  selectedCategoryNode?.name || '',
+                  selectedSubcategoryNode?.name || '',
+                  selectedServiceLabel || '',
+                ].filter(Boolean)}
+                size={14}
+              />
+              {selectedServiceLabel || 'Выбранная услуга'}
+              <button type="button" onClick={clearSelectedService} aria-label="Удалить выбранную услугу">
+                <X size={12} />
+              </button>
+            </span>
+          </div>
+        )}
+
+        {(query.trim() || hasActiveFilters || selectedDomain) && (
+          <div className="flex justify-end mb-1">
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                setSelectedCategory('')
+                setSelectedSubcategory('')
+                setSelectedServiceIds([])
+                setSelectedServiceLabel('')
+                setSelectedDomain('')
+                setCityFilter('')
+                boundQueryRef.current = ''
+              }}
+              className="text-[10px] text-[#888] underline"
+            >
+              Очистить всё
+            </button>
+          </div>
+        )}
+
+        {(clarifyNeeded || conflictNeeded) && (
+          <div className="mb-2 pl-8">
+            <p className="text-[11px] font-semibold text-[#111] mb-1.5">
+              {conflictNeeded ? 'Запрос и фильтр указывают на разные объекты. Измените фильтр или уточните место.' : 'Где нужен мастер?'}
+            </p>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedDomain('home')}
+                className={`rounded-full px-3 py-1.5 text-[10px] font-medium border ${
+                  selectedDomain === 'home' ? 'bg-[#fff1f2] border-brand-accent text-brand-accent' : 'bg-white border-[#eee] text-[#555]'
+                }`}
+              >
+                Дома или в офисе
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDomain('auto')}
+                className={`rounded-full px-3 py-1.5 text-[10px] font-medium border ${
+                  selectedDomain === 'auto' ? 'bg-[#fff1f2] border-brand-accent text-brand-accent' : 'bg-white border-[#eee] text-[#555]'
+                }`}
+              >
+                В автомобиле
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-2">
           {PROBLEM_EXAMPLES.map((item) => {
@@ -565,6 +797,8 @@ function SearchContent({
               setSelectedCategory('')
               setSelectedSubcategory('')
               setSelectedServiceIds([])
+              setSelectedServiceLabel('')
+              setSelectedDomain('')
               setCityFilter('')
             }}
             className={`flex-shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-medium border ${
@@ -591,7 +825,6 @@ function SearchContent({
             </button>
           )}
           {chipCategories.map((cat) => {
-            const CatIcon = getMasterCategoryIcon(cat.slug, cat.name)
             const isSelected = selectedCategory === cat.id
             return (
               <button
@@ -601,6 +834,7 @@ function SearchContent({
                   setSelectedCategory(cat.id)
                   setSelectedSubcategory('')
                   setSelectedServiceIds([])
+                  setSelectedServiceLabel('')
                 }}
                 className={`flex-shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-medium border whitespace-nowrap ${
                   isSelected
@@ -608,7 +842,7 @@ function SearchContent({
                     : 'bg-[#f5f5f7] border-[#eee] text-[#555]'
                 }`}
               >
-                <CatIcon size={16} className={isSelected ? 'text-brand-accent' : 'text-slate-500'} aria-hidden />
+                <FilterIcon path={[cat.name]} size={16} className={isSelected ? 'text-brand-accent' : 'text-slate-500'} />
                 {cat.name}
               </button>
             )
@@ -691,8 +925,41 @@ function SearchContent({
             ))}
           </div>
         ) : listMasters.length === 0 ? (
-          <div className="text-center py-12 text-[#888] text-sm px-4">
-            {query.trim() ? `По запросу «${query.trim()}» ничего не найдено` : 'Мастера не найдены'}
+          <div className="text-center py-10 text-[#888] text-sm px-4">
+            {listError ? null : clarifyNeeded ? (
+              <p>Уточните, где нужен мастер, чтобы не смешивать разные услуги.</p>
+            ) : (
+              <>
+                <p className="text-[#111] font-medium mb-3">
+                  {emptyReason === 'no_match'
+                    ? `По запросу «${query.trim()}» подходящих услуг не нашлось`
+                    : 'По этой услуге мастеров пока нет'}
+                </p>
+                <div className="flex flex-col gap-2 max-w-xs mx-auto">
+                  <button type="button" onClick={() => setShowRadiusModal(true)} className="rounded-xl border border-[#ececec] py-2 text-[12px] text-[#111]">
+                    Изменить район
+                  </button>
+                  <button type="button" onClick={openFilters} className="rounded-xl border border-[#ececec] py-2 text-[12px] text-[#111]">
+                    Уточнить услугу
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const params = new URLSearchParams()
+                      if (query.trim()) params.set('q', query.trim())
+                      if (selectedServiceIds[0]) params.set('service', selectedServiceIds[0])
+                      if (selectedCategory) params.set('category', selectedCategory)
+                      if (selectedSubcategory) params.set('subcategory', selectedSubcategory)
+                      if (selectedDomain) params.set('domain', selectedDomain)
+                      router.push(`/orders/new?${params.toString()}`)
+                    }}
+                    className="rounded-xl bg-brand-accent text-white py-2 text-[12px] font-semibold"
+                  >
+                    Создать заказ
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2 px-3.5 pb-2">
@@ -701,7 +968,7 @@ function SearchContent({
                 key={master.id}
                 master={master}
                 colorIndex={i}
-                matchedServiceIds={selectedServiceIds}
+                matchedServiceIds={matchedServiceIds.length > 0 ? matchedServiceIds : selectedServiceIds}
                 searchQuery={query}
               />
             ))}
@@ -772,19 +1039,19 @@ function SearchContent({
                   </div>
                   <button
                     onClick={() => {
-                      setSelectedCategory('')
-                      setSelectedSubcategory('')
-                      setSelectedServiceIds([])
-                      setCityFilter('')
+                      setDraftCategory('')
+                      setDraftSubcategory('')
+                      setDraftServiceIds([])
+                      setDraftCity('')
                       setFilterStepMasters('category')
                     }}
                     className="text-xs text-text-secondary hover:text-graphite-secondary font-medium"
                   >
-                    Сбросить
+                    Сбросить фильтры
                   </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto px-4 py-4">
+                <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 pb-6">
                   <div className="mb-5" ref={cityInputWrapperRef}>
                     <label className="block text-sm font-semibold text-graphite-secondary mb-2">
                       <MapPin className="inline mr-1 -mt-0.5 text-brand-accent" size={16} />
@@ -796,18 +1063,18 @@ function SearchContent({
                     <div className="relative">
                       <input
                         type="text"
-                        value={cityFilter}
-                        onChange={(e) => setCityFilter(e.target.value)}
+                        value={draftCity}
+                        onChange={(e) => setDraftCity(e.target.value)}
                         onFocus={() => citySuggestions.length > 0 && setShowCitySuggestions(true)}
                         placeholder="Ваш город"
                         className="input w-full h-11 text-sm pr-9"
                         autoComplete="off"
                       />
-                      {cityFilter.trim() && (
+                      {draftCity.trim() && (
                         <button
                           type="button"
                           onClick={() => {
-                            setCityFilter('')
+                            setDraftCity('')
                             setCitySuggestions([])
                             setShowCitySuggestions(false)
                           }}
@@ -828,7 +1095,7 @@ function SearchContent({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setCityFilter(pickCityLabel(item))
+                                      setDraftCity(pickCityLabel(item))
                                       setShowCitySuggestions(false)
                                       setCitySuggestions([])
                                     }}
@@ -845,6 +1112,44 @@ function SearchContent({
                     </div>
                   </div>
 
+                  <label className="block text-sm font-semibold text-graphite-secondary mb-2">Поиск услуги</label>
+                  <input
+                    type="text"
+                    value={filterServiceQuery}
+                    onChange={(e) => setFilterServiceQuery(e.target.value)}
+                    placeholder="Например: установка кондиционера"
+                    className="input w-full h-11 text-sm mb-3"
+                  />
+                  {filterServiceHits.length > 0 && (
+                    <ul className="mb-4 border border-border-light rounded-xl overflow-hidden">
+                      {filterServiceHits.map((hit) => (
+                        <li key={hit.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftCategory(hit.categoryId)
+                              setDraftSubcategory(hit.subcategoryId)
+                              setDraftServiceIds([hit.id])
+                              setFilterStepMasters('service')
+                              setFilterServiceQuery('')
+                            }}
+                            className="w-full min-h-11 text-left px-3 py-2 hover:bg-bg-secondary flex items-center gap-2"
+                          >
+                            <FilterIcon
+                              path={[...hit.path.split('→').map((part) => part.trim()).filter(Boolean), hit.name]}
+                              size={24}
+                              className="text-slate-500"
+                            />
+                            <span className="min-w-0">
+                              <span className="block text-sm text-graphite-secondary">{hit.name}</span>
+                              <span className="block text-[11px] text-text-secondary">{hit.path}</span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
                   <div className="text-xs font-semibold text-text-secondary mb-2 uppercase tracking-wide">
                     Категория мастера
                   </div>
@@ -852,42 +1157,24 @@ function SearchContent({
                   {filterStepMasters === 'category' && (
                     <div className="grid grid-cols-3 gap-1">
                       {categoriesForFilter.map((cat) => {
-                        const showImage = cat.image_url && !filterImageFailed.has(cat.id)
-                        const imgSize = 88
                         return (
                           <button
                             key={cat.id}
                             type="button"
                             onClick={() => {
-                              setSelectedCategory(cat.id)
-                              setSelectedSubcategory('')
-                              setSelectedServiceIds([])
+                              setDraftCategory(cat.id)
+                              setDraftSubcategory('')
+                              setDraftServiceIds([])
                               setFilterStepMasters('subcategory')
                             }}
-                            className={`flex flex-col overflow-hidden rounded-xl border transition-all ${
-                              selectedCategory === cat.id
+                            className={`flex flex-col overflow-hidden rounded-xl border transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-accent ${
+                              draftCategory === cat.id
                                 ? 'border-brand-accent bg-brand-accent/5 text-brand-accent'
                                 : 'border-border-light text-graphite-secondary hover:border-brand-accent/30 hover:bg-bg-secondary'
                             }`}
                           >
-                            <div className="w-full aspect-square flex-shrink-0 bg-bg-secondary flex items-center justify-center">
-                              {showImage ? (
-                                <img
-                                  src={cat.image_url!}
-                                  alt=""
-                                  width={imgSize * 2}
-                                  height={imgSize * 2}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="w-full h-full object-cover"
-                                  onError={() => setFilterImageFailed((prev) => new Set(prev).add(cat.id))}
-                                />
-                              ) : (
-                                (() => {
-                                  const CatIcon = getMasterCategoryIcon(cat.slug, cat.name)
-                                  return <CatIcon size={32} strokeWidth={1.5} className="text-slate-400" />
-                                })()
-                              )}
+                            <div className={`w-full aspect-square flex-shrink-0 bg-bg-secondary flex items-center justify-center ${draftCategory === cat.id ? 'text-brand-accent' : 'text-slate-500'}`}>
+                              <FilterIcon path={[cat.name]} size={32} />
                             </div>
                             <span className="text-sm font-medium text-center leading-tight line-clamp-2 px-1 py-2 block">
                               {cat.name}
@@ -902,15 +1189,15 @@ function SearchContent({
                     <>
                       <button
                         type="button"
-                        onClick={() => { setFilterStepMasters('category'); setSelectedSubcategory(''); setSelectedServiceIds([]) }}
+                        onClick={() => { setFilterStepMasters('category'); setDraftSubcategory(''); setDraftServiceIds([]) }}
                         className="flex items-center gap-2 text-sm text-text-secondary hover:text-graphite-secondary font-medium mb-4"
                       >
                         ← Назад к категориям
                       </button>
-                      {selectedCategory && (
+                      {draftCategory && (
                         <div className="p-3 bg-bg-secondary rounded-lg mb-4">
                           <span className="text-sm font-semibold text-graphite-secondary">
-                            {categoriesForFilter.find((c) => c.id === selectedCategory)?.name || selectedCategoryNode?.name}
+                            {categoriesForFilter.find((c) => c.id === draftCategory)?.name || draftCategoryNode?.name}
                           </span>
                         </div>
                       )}
@@ -923,17 +1210,24 @@ function SearchContent({
                             key={sub.id}
                             type="button"
                             onClick={() => {
-                              setSelectedSubcategory(sub.id)
-                              setSelectedServiceIds([])
+                              setDraftSubcategory(sub.id)
+                              setDraftServiceIds([])
                               setFilterStepMasters('service')
                             }}
-                            className={`border rounded-xl p-3 text-left text-sm transition-all ${
-                              selectedSubcategory === sub.id
+                            className={`min-h-11 border rounded-xl p-3 text-left text-sm transition-all flex items-center gap-2 ${
+                              draftSubcategory === sub.id
                                 ? 'border-brand-accent bg-brand-accent/5 text-brand-accent font-medium'
                                 : 'border-border-light text-graphite-secondary hover:border-brand-accent/30 hover:bg-bg-secondary'
                             }`}
                           >
-                            {sub.name}
+                            <FilterIcon
+                              path={[
+                                categoriesForFilter.find((c) => c.id === draftCategory)?.name || draftCategoryNode?.name || '',
+                                sub.name,
+                              ].filter(Boolean)}
+                              size={24}
+                            />
+                            <span className="min-w-0 leading-tight">{sub.name}</span>
                           </button>
                         ))}
                       </div>
@@ -944,15 +1238,15 @@ function SearchContent({
                     <>
                       <button
                         type="button"
-                        onClick={() => { setFilterStepMasters('subcategory'); setSelectedServiceIds([]) }}
+                        onClick={() => { setFilterStepMasters('subcategory'); setDraftServiceIds([]) }}
                         className="flex items-center gap-2 text-sm text-text-secondary hover:text-graphite-secondary font-medium mb-4"
                       >
                         ← Назад к подкатегориям
                       </button>
-                      {(selectedCategory || selectedSubcategory) && (
+                      {(draftCategory || draftSubcategory) && (
                         <div className="p-3 bg-bg-secondary rounded-lg mb-4">
                           <span className="text-sm font-semibold text-graphite-secondary">
-                            {selectedSubcategoryNode?.name || categoriesForFilter.find((c) => c.id === selectedCategory)?.name}
+                            {draftSubcategoryNode?.name || categoriesForFilter.find((c) => c.id === draftCategory)?.name}
                           </span>
                         </div>
                       )}
@@ -965,17 +1259,25 @@ function SearchContent({
                             key={svc.id}
                             type="button"
                             onClick={() => {
-                              setSelectedServiceIds((prev) =>
+                              setDraftServiceIds((prev) =>
                                 prev.includes(svc.id) ? prev.filter((id) => id !== svc.id) : [...prev, svc.id]
                               )
                             }}
-                            className={`border rounded-xl p-3 text-left text-sm transition-all ${
-                              selectedServiceIds.includes(svc.id)
+                            className={`min-h-11 border rounded-xl p-3 text-left text-sm transition-all flex items-center gap-2 ${
+                              draftServiceIds.includes(svc.id)
                                 ? 'border-brand-accent bg-brand-accent/5 text-brand-accent font-medium'
                                 : 'border-border-light text-graphite-secondary hover:border-brand-accent/30 hover:bg-bg-secondary'
                             }`}
                           >
-                            {svc.name}
+                            <FilterIcon
+                              path={[
+                                categoriesForFilter.find((c) => c.id === draftCategory)?.name || '',
+                                draftSubcategoryNode?.name || '',
+                                svc.name,
+                              ].filter(Boolean)}
+                              size={24}
+                            />
+                            <span className="min-w-0 leading-tight">{svc.name}</span>
                           </button>
                         ))}
                       </div>
@@ -983,37 +1285,15 @@ function SearchContent({
                   )}
                 </div>
 
-                {(activeCity || selectedCategory || selectedSubcategory || selectedServiceIds.length > 0) && (
-                  <div className="p-4 border-t border-border-light bg-white">
-                    {filterStepMasters === 'category' && selectedCategory ? (
-                      <button
-                        type="button"
-                        onClick={() => { setSelectedSubcategory(''); setSelectedServiceIds([]); setShowFiltersModal(false) }}
-                        className="btn btn-primary w-full h-12 text-base font-semibold"
-                      >
-                        {activeCity ? `Найти в ${activeCity}` : 'Применить по категории'}
-                      </button>
-                    ) : filterStepMasters === 'subcategory' && selectedSubcategory ? (
-                      <button
-                        type="button"
-                        onClick={() => { setSelectedServiceIds([]); setShowFiltersModal(false) }}
-                        className="btn btn-primary w-full h-12 text-base font-semibold"
-                      >
-                        {activeCity ? `Найти в ${activeCity}` : 'Применить по подкатегории'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setShowFiltersModal(false)}
-                        className="btn btn-primary w-full h-12 text-base font-semibold"
-                      >
-                        {activeCity && !selectedCategory
-                          ? `Найти в ${activeCity}`
-                          : 'Применить фильтры'}
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="p-4 border-t border-border-light bg-white">
+                  <button
+                    type="button"
+                    onClick={applyDraftFilters}
+                    className="btn btn-primary w-full h-12 text-base font-semibold"
+                  >
+                    Применить фильтры
+                  </button>
+                </div>
               </div>
             </div>
           )}

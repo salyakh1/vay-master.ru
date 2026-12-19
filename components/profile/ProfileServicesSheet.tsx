@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { X } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
+import { iconPathFromSuggestion } from '@/lib/catalog-icons'
 import { supabase } from '@/lib/supabase'
 import {
   SERVICE_PRICE_UNITS,
@@ -18,6 +20,8 @@ export type PricedServiceItem = {
   price_unit?: ServicePriceUnit | null
   /** id строки profile_services — нужен для update; без него только просмотр */
   profileServiceId?: string
+  path?: string
+  incomplete?: boolean
 }
 
 type ProfileServicesSheetProps = {
@@ -164,8 +168,20 @@ export default function ProfileServicesSheet({
                     i < services.length - 1 ? 'border-b border-[#e5e7eb]' : ''
                   }`}
                 >
+                  <FilterIcon
+                    path={iconPathFromSuggestion({
+                      name: svc.name.split(' · ')[0] || svc.name,
+                      path: svc.path,
+                    })}
+                    size={24}
+                    className="text-slate-500"
+                  />
                   <span className="text-[12px] text-[#111111] flex-1 min-w-0 leading-snug pr-1">
-                    {svc.name}
+                    <span className="block">{svc.name}</span>
+                    {svc.path && <span className="block text-[10px] text-[#9ca3af]">{svc.path}</span>}
+                    {svc.incomplete && (
+                      <span className="block text-[10px] text-[#b45309]">Нужно уточнить раздел услуги</span>
+                    )}
                   </span>
 
                   {canEdit && draft ? (

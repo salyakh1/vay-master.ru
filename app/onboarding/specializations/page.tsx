@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
-import { Briefcase, Check } from '@/components/icons'
+import { Check } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
 type TreeCategory = {
   id: string
   name: string
@@ -36,8 +37,6 @@ export default function SpecializationsOnboardingPage() {
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [error, setError] = useState('')
-  const [filterImageFailed, setFilterImageFailed] = useState<Set<string>>(new Set())
-
   const fetchReferenceData = async () => {
     try {
       setLoading(true)
@@ -203,8 +202,6 @@ export default function SpecializationsOnboardingPage() {
             <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Категория</div>
             <div className="grid grid-cols-3 gap-2">
               {tree.map((cat) => {
-                const showImage = cat.image_url && !filterImageFailed.has(cat.id)
-                const imgSize = 88
                 return (
                   <button
                     key={cat.id}
@@ -215,21 +212,8 @@ export default function SpecializationsOnboardingPage() {
                     }}
                     className="flex flex-col overflow-hidden rounded-xl border border-border-light text-graphite-secondary hover:border-brand-accent/30 hover:bg-bg-secondary transition-all text-left"
                   >
-                    <div className="w-full aspect-square flex-shrink-0 bg-bg-secondary flex items-center justify-center">
-                      {showImage ? (
-                        <img
-                          src={cat.image_url!}
-                          alt=""
-                          width={imgSize * 2}
-                          height={imgSize * 2}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover"
-                          onError={() => setFilterImageFailed((prev) => new Set(prev).add(cat.id))}
-                        />
-                      ) : (
-                        <Briefcase size={32} className="text-text-muted" />
-                      )}
+                    <div className="w-full aspect-square flex-shrink-0 bg-bg-secondary flex items-center justify-center text-slate-500">
+                      <FilterIcon path={[cat.name]} size={32} />
                     </div>
                     <span className="text-sm font-medium text-center leading-tight line-clamp-2 px-1 py-2 block">
                       {cat.name}
@@ -271,7 +255,8 @@ export default function SpecializationsOnboardingPage() {
                     onChange={() => toggleSubcategory(sub.id)}
                     className="w-4 h-4 shrink-0"
                   />
-                  <span className="font-medium">{sub.name}</span>
+                  <FilterIcon path={[currentCategory.name, sub.name]} size={24} />
+                  <span className="font-medium min-w-0 leading-tight">{sub.name}</span>
                 </label>
               ))}
             </div>
@@ -314,10 +299,12 @@ export default function SpecializationsOnboardingPage() {
             </div>
             <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Услуги (можно несколько)</div>
             <div className="grid grid-cols-2 gap-3 max-h-[40vh] overflow-y-auto pr-1">
-              {servicesForStep.map((svc) => (
+              {servicesForStep.map((svc) => {
+                const sub = selectedSubcategoriesInCurrent.find((item) => item.services.some((row) => row.id === svc.id))
+                return (
                 <label
                   key={svc.id}
-                  className={`flex items-center gap-3 border rounded-xl p-3 text-left text-sm cursor-pointer transition-all ${
+                  className={`flex items-center gap-3 border rounded-xl p-3 text-left text-sm cursor-pointer transition-all min-h-11 ${
                     selectedServiceIds.includes(svc.id)
                       ? 'border-brand-accent bg-brand-accent/5 text-brand-accent'
                       : 'border-border-light text-graphite-secondary hover:border-brand-accent/30 hover:bg-bg-secondary'
@@ -329,9 +316,11 @@ export default function SpecializationsOnboardingPage() {
                     onChange={() => toggleService(svc.id)}
                     className="w-4 h-4 shrink-0"
                   />
-                  <span>{svc.name}</span>
+                  <FilterIcon path={[currentCategory.name, sub?.name || '', svc.name].filter(Boolean)} size={24} />
+                  <span className="min-w-0 leading-tight">{svc.name}</span>
                 </label>
-              ))}
+                )
+              })}
             </div>
             <p className="text-xs text-gray-500 mt-2">Выбрано услуг: {selectedServiceIds.length}</p>
             <div className="flex flex-col gap-3 mt-4">

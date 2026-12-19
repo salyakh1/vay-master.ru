@@ -1,8 +1,10 @@
 'use client'
 
-import Image from 'next/image'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import {
+  ChevronLeft,
+  ChevronRight,
   Heart,
   MapPin,
   MessageCircle,
@@ -11,7 +13,7 @@ import {
 } from '@/components/icons'
 import { formatDistanceToNow } from 'date-fns'
 import { ru } from 'date-fns/locale'
-import PostImageSlider from '@/components/PostImageSlider'
+import { isProActive } from '@/lib/masterAccess'
 import type { PortfolioComment, PortfolioItem, Product } from '@/lib/supabase'
 
 export type FeedPortfolioItem = PortfolioItem & {
@@ -27,6 +29,8 @@ export type FeedProductItem = Product & {
     avatar_url?: string | null
     role?: string
     city?: string | null
+    is_pro?: boolean | null
+    pro_until?: string | null
   } | null
 }
 
@@ -49,65 +53,177 @@ type ProductProps = {
 
 type Props = PortfolioProps | ProductProps
 
+function FeedGallery({
+  images,
+  alt,
+  product,
+}: {
+  images: string[]
+  alt: string
+  product?: boolean
+}) {
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const touchStartX = useRef(0)
+  const touchStartY = useRef(0)
+
+  if (!images.length) return null
+
+  const goToNext = () => setCurrentIndex((prev) => (prev + 1) % images.length)
+  const goToPrevious = () => setCurrentIndex((prev) => (prev - 1 + images.length) % images.length)
+
+  return (
+    <div className={'vf-photo' + (product ? ' vf-show-product' : '')}>
+      <div
+        className="absolute inset-0"
+        onTouchStart={(event) => {
+          touchStartX.current = event.touches[0].clientX
+          touchStartY.current = event.touches[0].clientY
+        }}
+        onTouchEnd={(event) => {
+          const dx = touchStartX.current - event.changedTouches[0].clientX
+          const dy = touchStartY.current - event.changedTouches[0].clientY
+          if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return
+          if (dx > 0) goToNext()
+          else goToPrevious()
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={images[currentIndex]} alt={alt} />
+      </div>
+      {images.length > 1 ? (
+        <>
+          <span className="vf-page">
+            {currentIndex + 1}/{images.length}
+          </span>
+          <button type="button" className="vf-btn vf-step" aria-label="Предыдущее фото" onClick={goToPrevious}>
+            <span>
+              <ChevronLeft size={18} />
+            </span>
+          </button>
+          <button
+            type="button"
+            className="vf-btn vf-step vf-step-right"
+            aria-label="Следующее фото"
+            onClick={goToNext}
+          >
+            <span>
+              <ChevronRight size={18} />
+            </span>
+          </button>
+          <div className="vf-pips" aria-hidden>
+            {images.map((_, index) => (
+              <i key={index} className={index === currentIndex ? 'selected' : undefined} />
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function AuthorLine({
+  href,
+  name,
+  avatar,
+  roleLabel,
+  city,
+  createdAt,
+  pro,
+}: {
+  href: string
+  name: string
+  avatar?: string | null
+  roleLabel: string
+  city?: string | null
+  createdAt: string
+  pro: boolean
+}) {
+  return (
+    <div className="vf-byline">
+      <Link href={href} className="vf-author">
+        <span className="vf-avatar">
+          {avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatar} alt="" />
+          ) : (
+            name[0]?.toUpperCase() || '•'
+          )}
+        </span>
+        <span className="vf-id">
+          <span className="vf-name">
+            <span>{name}</span>
+            {pro ? <span className="vf-pro">PRO</span> : null}
+            <span className="vf-type">{roleLabel}</span>
+          </span>
+          <span className="vf-meta">
+            {city ? (
+              <>
+                <MapPin size={11} /> {city} ·{' '}
+              </>
+            ) : null}
+            {formatDistanceToNow(new Date(createdAt), { addSuffix: true, locale: ru })}
+          </span>
+        </span>
+      </Link>
+    </div>
+  )
+}
+
+function ExpandableText({ title, text, price }: { title?: string | null; text?: string | null; price?: string | null }) {
+  const [open, setOpen] = useState(false)
+  const body = text?.trim() || ''
+  const long = body.length > 140
+  if (!title && !body && !price) return null
+  return (
+    <div className="vf-copy">
+      {title || price ? (
+        <h2>
+          {title || ''}
+          {price ? <span>{price}</span> : null}
+        </h2>
+      ) : null}
+      {body ? <p>{open || !long ? body : `${body.slice(0, 140).trim()}…`}</p> : null}
+      {long ? (
+        <button type="button" className="vf-btn vf-expand" onClick={() => setOpen((value) => !value)}>
+          {open ? 'Свернуть' : 'Читать дальше'}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 export default function FeedPostCard(props: Props) {
   if (props.type === 'product') {
     const product = props.item
     const seller = product.seller
-    const cover = product.images?.[0]
+    const images = product.images?.filter(Boolean) || []
+    const price =
+      product.price == null || !Number.isFinite(Number(product.price))
+        ? null
+        : `${Number(product.price).toLocaleString('ru-RU')} ₽`
     return (
-      <article
-        id={`feed-${product.id}`}
-        className="bg-white border-b border-[#efefef]"
-        data-feed-key={`product-${product.id}`}
-      >
-        <div className="flex items-center gap-2.5 px-3.5 py-2.5">
-          <Link
-            href={`/profile/${seller?.id || ''}`}
-            className="relative w-8 h-8 rounded-full overflow-hidden bg-[#0095f6] flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0"
-          >
-            {seller?.avatar_url ? (
-              <Image src={seller.avatar_url} alt="" fill className="object-cover" sizes="32px" />
-            ) : (
-              seller?.full_name?.[0]?.toUpperCase() || 'П'
-            )}
-          </Link>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
-              <Link href={`/profile/${seller?.id || ''}`} className="text-[13px] font-semibold text-[#262626] truncate">
-                {seller?.full_name || 'Продавец'}
-              </Link>
-              <span className="text-[10px] font-semibold text-[#0095f6]">· Товар</span>
-            </div>
-            <p className="text-[11px] text-[#8e8e8e] truncate">
-              {seller?.city ? `${seller.city} · ` : ''}
-              {formatDistanceToNow(new Date(props.createdAt), { addSuffix: true, locale: ru })}
-            </p>
-          </div>
-        </div>
-
-        {cover ? (
-          <Link href={`/products/${product.id}`} className="relative block w-full aspect-square bg-[#fafafa]">
-            <Image src={cover} alt={product.name} fill className="object-cover" sizes="100vw" />
-          </Link>
+      <article className="vf-post" data-feed-key={`product-${product.id}`}>
+        <AuthorLine
+          href={`/profile/${seller?.id || ''}`}
+          name={seller?.full_name || 'Продавец'}
+          avatar={seller?.avatar_url}
+          roleLabel="Продавец"
+          city={seller?.city}
+          createdAt={props.createdAt}
+          pro={isProActive(seller)}
+        />
+        {images.length > 0 ? (
+          <FeedGallery images={images} alt={product.name} product />
         ) : (
-          <div className="w-full aspect-square bg-[#fafafa] flex items-center justify-center text-[#dbdbdb]">
+          <div className="vf-photo vf-show-product flex items-center justify-center text-[#ccc]">
             <ShoppingBag size={40} />
           </div>
         )}
-
-        <div className="px-3.5 py-2.5">
-          <p className="text-[15px] font-bold text-[#262626] mb-0.5">
-            {Number(product.price).toLocaleString('ru-RU')} ₽
-          </p>
-          <p className="text-[13px] text-[#262626] leading-snug">
-            <span className="font-semibold mr-1">{seller?.full_name || 'Продавец'}</span>
-            {product.name}
-          </p>
-          <Link
-            href={`/products/${product.id}`}
-            className="inline-flex items-center gap-1 mt-2 text-[12px] font-semibold text-[#0095f6]"
-          >
-            Открыть товар →
+        <ExpandableText title={product.name} text={product.description} price={price} />
+        <div className="vf-contact">
+          <span className="vf-meta">{product.in_stock === false ? 'Нет в наличии' : 'Товар'}</span>
+          <Link href={`/products/${product.id}`} className="vf-btn">
+            Открыть товар
           </Link>
         </div>
       </article>
@@ -116,110 +232,54 @@ export default function FeedPostCard(props: Props) {
 
   const item = props.item
   const isSeller = item.master?.role === 'seller'
+  const images = item.images?.filter(Boolean) || []
 
   return (
-    <article
-      id={`feed-${item.id}`}
-      className="bg-white border-b border-[#efefef]"
-      data-feed-key={`portfolio-${item.id}`}
-    >
-      <div className="flex items-center gap-2.5 px-3.5 py-2.5">
-        <Link
-          href={`/profile/${item.master?.id}`}
-          className={`relative w-8 h-8 rounded-full overflow-hidden flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 ${
-            isSeller ? 'bg-[#0095f6]' : 'bg-[#e63946]'
-          }`}
-        >
-          {item.master?.avatar_url ? (
-            <Image src={item.master.avatar_url} alt="" fill className="object-cover" sizes="32px" />
-          ) : (
-            item.master?.full_name?.[0]?.toUpperCase() || 'M'
-          )}
-        </Link>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <Link href={`/profile/${item.master?.id}`} className="text-[13px] font-semibold text-[#262626] truncate">
-              {item.master?.full_name || 'Мастер'}
-            </Link>
-            <span className={`text-[10px] font-semibold ${isSeller ? 'text-[#0095f6]' : 'text-[#e63946]'}`}>
-              · {isSeller ? 'Продавец' : 'Мастер'}
-            </span>
-          </div>
-          <div className="flex items-center gap-1 text-[11px] text-[#8e8e8e] truncate">
-            {item.master?.city && (
-              <>
-                <MapPin size={10} />
-                <span className="truncate">{item.master.city}</span>
-                <span>·</span>
-              </>
-            )}
-            <span>{formatDistanceToNow(new Date(item.created_at), { addSuffix: true, locale: ru })}</span>
-          </div>
-        </div>
-      </div>
+    <article className="vf-post" data-feed-key={`portfolio-${item.id}`}>
+      <AuthorLine
+        href={`/profile/${item.master?.id}`}
+        name={item.master?.full_name || 'Мастер'}
+        avatar={item.master?.avatar_url}
+        roleLabel={isSeller ? 'Продавец' : 'Мастер'}
+        city={item.master?.city}
+        createdAt={item.created_at}
+        pro={isProActive(item.master)}
+      />
 
-                  {item.images && item.images.length > 0 ? (
-                    <div className="relative w-full aspect-square bg-black overflow-hidden">
-                      <PostImageSlider
-                        images={item.images}
-                        alt={item.title || ''}
-                        className="absolute inset-0 h-full [&>div]:h-full [&_img]:!h-full [&_img]:!max-h-none [&_img]:!object-cover"
-                      />
-                    </div>
-                  ) : item.videos && item.videos.length > 0 ? (
-        <div className="w-full aspect-square bg-black">
+      {images.length > 0 ? (
+        <FeedGallery images={images} alt={item.title || ''} />
+      ) : item.videos && item.videos.length > 0 ? (
+        <div className="vf-photo">
           <video src={item.videos[0]} controls className="w-full h-full object-contain" />
         </div>
       ) : null}
 
-      <div className="flex items-center gap-4 px-3.5 pt-2.5">
-        <button type="button" onClick={props.onLike} className="flex items-center gap-1.5" aria-label="Нравится">
-          <Heart
-            size={22}
-            className={item.liked ? 'fill-[#e63946] text-[#e63946]' : 'text-[#262626]'}
-          />
-          {(item.likes_count ?? 0) > 0 && (
-            <span className="text-[13px] font-semibold text-[#262626]">{item.likes_count}</span>
-          )}
+      <div className="vf-tools">
+        <button type="button" className="vf-btn" onClick={props.onLike} aria-label="Нравится" aria-pressed={!!item.liked}>
+          <Heart size={22} className={item.liked ? 'fill-[#c7362f] text-[#c7362f]' : 'text-[#111]'} />
+          {(item.likes_count ?? 0) > 0 ? <span>{item.likes_count}</span> : null}
         </button>
-        <button
-          type="button"
-          onClick={props.onToggleComments}
-          className="flex items-center gap-1.5"
-          aria-label="Комментарии"
-        >
-          <MessageCircle size={22} className="text-[#262626]" />
-          {(item.comments_count ?? 0) > 0 && (
-            <span className="text-[13px] font-semibold text-[#262626]">{item.comments_count}</span>
-          )}
+        <button type="button" className="vf-btn" onClick={props.onToggleComments} aria-label="Комментарии">
+          <MessageCircle size={22} />
+          {(item.comments_count ?? 0) > 0 ? <span>{item.comments_count}</span> : null}
         </button>
-        <Link href={`/profile/${item.master?.id}`} className="ml-auto text-[#262626]" aria-label="Написать">
-          <MessageSquare size={22} />
+        <Link href={`/profile/${item.master?.id}`} className="vf-btn vf-direct" aria-label="Написать">
+          <MessageSquare size={20} />
         </Link>
       </div>
 
-      {(item.title || item.description) && (
-        <div className="px-3.5 pt-2 pb-1">
-          {item.title && <p className="text-[13px] font-semibold text-[#262626] mb-0.5">{item.title}</p>}
-          {item.description && (
-            <p className="text-[13px] text-[#262626] leading-snug line-clamp-3">
-              <span className="font-semibold mr-1">{item.master?.full_name}</span>
-              {item.description}
-            </p>
-          )}
-        </div>
-      )}
+      <ExpandableText title={item.title} text={item.description} />
 
-      {item.showComments && (
-        <div className="px-3.5 pb-3 pt-1 border-t border-[#fafafa] mt-1">
+      {item.showComments ? (
+        <div className="vf-comments">
           {(item.comments ?? []).length === 0 ? (
-            <p className="text-[12px] text-[#8e8e8e] mb-2">Комментариев пока нет</p>
+            <p className="vf-meta mb-2">Комментариев пока нет</p>
           ) : (
             <ul className="space-y-1.5 mb-2">
-              {(item.comments ?? []).map((c) => (
-                <li key={c.id} className="text-[13px] text-[#262626]">
-                  <span className="font-semibold mr-1">{c.user?.full_name || 'Пользователь'}</span>
-                  {c.content}
+              {(item.comments ?? []).map((comment) => (
+                <li key={comment.id} className="text-[13px] text-[#111]">
+                  <span className="font-semibold mr-1">{comment.user?.full_name || 'Пользователь'}</span>
+                  {comment.content}
                 </li>
               ))}
             </ul>
@@ -228,26 +288,24 @@ export default function FeedPostCard(props: Props) {
             <input
               type="text"
               value={props.commentText}
-              onChange={(e) => props.onCommentChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') props.onSubmitComment()
+              onChange={(event) => props.onCommentChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') props.onSubmitComment()
               }}
               placeholder="Добавьте комментарий…"
-              className="flex-1 text-[13px] outline-none placeholder:text-[#c7c7c7] min-w-0"
+              className="flex-1 text-[16px] outline-none placeholder:text-[#c7c7c7] min-w-0"
             />
             <button
               type="button"
               disabled={!props.commentText.trim() || props.submittingComment}
               onClick={props.onSubmitComment}
-              className="text-[13px] font-semibold text-[#0095f6] disabled:opacity-40"
+              className="text-[13px] font-semibold text-[#c7362f] disabled:opacity-40"
             >
               Опубликовать
             </button>
           </div>
         </div>
-      )}
-
-      <div className="h-2 bg-[#fafafa]" />
+      ) : null}
     </article>
   )
 }

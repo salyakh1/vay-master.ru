@@ -10,7 +10,7 @@ import { format } from 'date-fns'
 import { ru } from 'date-fns/locale'
 import Link from 'next/link'
 import { formatDateDivider, getInitials, isSystemStyleMessage, stripProductPathFromContent } from '@/components/chats/chat-utils'
-import { getCategoryIcon } from '@/components/orders/order-utils'
+import FilterIcon from '@/components/catalog/FilterIcon'
 import {
   AlertCircle,
   Calculator,
@@ -621,10 +621,7 @@ export default function ChatPage() {
           href={`/orders/${relatedOrder.id}`}
           className="mx-3.5 mt-2 mb-1 bg-white border border-[#f0f0f0] rounded-[14px] px-3 py-2.5 flex items-center gap-2 flex-shrink-0"
         >
-          {(() => {
-            const OrderIcon = getCategoryIcon(relatedOrder.category)
-            return <OrderIcon size={20} className="text-brand-accent flex-shrink-0" aria-hidden />
-          })()}
+          <FilterIcon path={relatedOrder.category ? [relatedOrder.category] : []} size={20} className="text-brand-accent" />
           <div className="flex-1 min-w-0">
             <p className="text-[9px] text-[#aaa] font-medium">Заказ</p>
             <p className="text-[12px] font-bold text-[#111] truncate">{relatedOrder.title}</p>

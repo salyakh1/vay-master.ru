@@ -21,14 +21,25 @@ export function getInitials(fullName?: string | null, fallback = '?'): string {
   return initials || fallback
 }
 
-export function getMasterSpecs(master: SpecsSource, limit = MASTER_SPECS_LIMIT): string {
-  const fromServices = Array.isArray(master.profile_services)
-    ? master.profile_services
+export function getMasterSpecs(
+  master: SpecsSource,
+  limit = MASTER_SPECS_LIMIT,
+  matchedServiceIds?: string[]
+): string {
+  const services = Array.isArray(master.profile_services) ? [...master.profile_services] : []
+  if (matchedServiceIds?.length) {
+    services.sort((a, b) => {
+      const aHit = matchedServiceIds.includes((a as { service?: { id?: string } }).service?.id || '')
+      const bHit = matchedServiceIds.includes((b as { service?: { id?: string } }).service?.id || '')
+      if (aHit === bHit) return 0
+      return aHit ? -1 : 1
+    })
+  }
+  const fromServices = services
         .map((item) => item.service?.name?.trim())
         .filter((name): name is string => Boolean(name))
         .slice(0, limit)
         .join(' · ')
-    : ''
   if (fromServices) return fromServices
 
   const fromSubs = Array.isArray(master.profile_subcategories)

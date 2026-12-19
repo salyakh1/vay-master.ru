@@ -3,8 +3,9 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import type { Order } from '@/lib/supabase'
-import { STATUS_CONFIG, getCategoryIcon, formatOrderDate, pluralResponse } from './order-utils'
+import { STATUS_CONFIG, formatOrderDate, pluralResponse } from './order-utils'
 import { Star } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
 
 type OrderGridCardProps = {
   order: Order
@@ -17,8 +18,6 @@ export default function OrderGridCard({ order, isClient, responseCount = 0 }: Or
   const isNew = order.status === 'open' || order.status === 'new'
   const isDone = order.status === 'completed'
   const cover = order.images?.[0]
-  const CategoryIcon = getCategoryIcon(order.category)
-
   return (
     <Link
       href={`/orders/${order.id}`}
@@ -29,7 +28,7 @@ export default function OrderGridCard({ order, isClient, responseCount = 0 }: Or
           <Image src={cover} alt={order.title} fill className="object-cover" sizes="50vw" />
         ) : (
           <div className="flex h-full items-center justify-center">
-            <CategoryIcon size={24} strokeWidth={1.5} className="text-slate-400" aria-hidden />
+            <FilterIcon path={order.category ? [order.category] : []} size={28} className="text-slate-400" />
           </div>
         )}
         <span

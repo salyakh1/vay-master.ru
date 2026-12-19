@@ -7,6 +7,7 @@ import { useAuth } from '@/app/providers'
 import { supabase, Order, OrderResponse } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import { CheckCircle, MapPin, MessageCircle } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
 import Link from 'next/link'
 import { formatRemaining, getCooldownRemainingMs, getMasterAccess } from '@/lib/masterAccess'
 import OrderResponseCard from '@/components/orders/OrderResponseCard'
@@ -455,7 +456,8 @@ export default function OrderPage() {
           <p className="text-[11px] font-medium text-[#9ca3af] uppercase mb-1.5">Описание</p>
           <p className="text-[12px] text-[#374151] leading-relaxed mb-2.5 whitespace-pre-wrap">{order.description}</p>
           {order.category && (
-            <span className="inline-block bg-[#F4F4F4] text-[#374151] text-[10px] px-2.5 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1.5 bg-[#F4F4F4] text-[#374151] text-[10px] px-2.5 py-1 rounded-full">
+              <FilterIcon path={[order.category]} size={14} />
               {order.category}
             </span>
           )}

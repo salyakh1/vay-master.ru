@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 import { Order } from '@/lib/supabase'
 import { format } from 'date-fns'
 import { ru } from 'date-fns/locale'
-import { Briefcase, Clock, MapPin } from '@/components/icons'
+import { Clock, MapPin } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
 interface OrderCardProps {
   order: Order
   variant?: 'list' | 'grid' | 'product-grid'
@@ -79,7 +80,7 @@ export default function OrderCard({ order, variant = 'list', hideClientIdentity 
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-red-600 bg-gradient-to-br from-red-50 to-red-100">
-                <Briefcase size={36} strokeWidth={1.5} />
+                <FilterIcon path={order.category ? [order.category] : []} size={36} />
               </div>
             )}
             

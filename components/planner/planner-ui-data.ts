@@ -64,10 +64,10 @@ export const CEIL_MATS: MaterialOption[] = [
 ]
 
 export const ROOF_MATS: MaterialOption[] = [
-  { id: 'metal-tile', icon: '🏠', name: 'Металлочерепица', sub: 'от 580 ₽/м²', keywords: ['металл'], surface: 'roof', unit: 'm2', materialPrice: 580, workPrice: 420 },
+  { id: 'metal-tile', icon: '🏠', name: 'Металлочерепица', sub: 'от 580 ₽/м²', keywords: ['металлочерепиц', 'черепиц'], surface: 'roof', unit: 'm2', materialPrice: 580, workPrice: 420 },
   { id: 'soft-roof', icon: '🟫', name: 'Мягкая кровля', sub: 'от 720 ₽/м²', keywords: ['кровл'], surface: 'roof', unit: 'm2', materialPrice: 720, workPrice: 480 },
   { id: 'slate', icon: '⬛', name: 'Шифер', sub: 'от 320 ₽/м²', keywords: ['шифер'], surface: 'roof', unit: 'm2', materialPrice: 320, workPrice: 350 },
-  { id: 'profnastil', icon: '⬜', name: 'Профнастил', sub: 'от 450 ₽/м²', keywords: ['профнастил', 'металл'], surface: 'roof', unit: 'm2', materialPrice: 450, workPrice: 380 },
+  { id: 'profnastil', icon: '⬜', name: 'Профнастил', sub: 'от 450 ₽/м²', keywords: ['профнастил'], surface: 'roof', unit: 'm2', materialPrice: 450, workPrice: 380 },
 ]
 
 export const FACADE_MATS: MaterialOption[] = [

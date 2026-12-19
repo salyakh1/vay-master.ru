@@ -14,12 +14,9 @@ import type { MasterCategoryWithCount } from '@/lib/server-data'
 import {
   ArrowRight,
   BadgeCheck,
-  BrickWall,
   Calculator,
   ChevronRight,
   Crown,
-  Droplets,
-  Hammer,
   HardHat,
   LayoutGrid,
   MessageCircle,
@@ -33,12 +30,12 @@ import {
   Tag,
   User as UserIcon,
   X,
-  Zap,
-  getMasterCategoryIcon,
   type LucideIcon,
 } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
+import { iconPathFromSuggestion } from '@/lib/catalog-icons'
 import { isProActive } from '@/lib/masterAccess'
-import { PROBLEM_EXAMPLES, catalogQueryForProblem } from '@/lib/problem-query'
+import { PROBLEM_EXAMPLES } from '@/lib/problem-query'
 import StoriesCircle from '@/components/StoriesCircle'
 import CompactPageBanner from '@/components/CompactPageBanner'
 
@@ -53,6 +50,13 @@ type HomeSuggestion = {
     | 'subcategory'
     | 'product_category'
     | 'product_subcategory'
+    | 'clarify'
+  path?: string
+  label?: string
+  category_id?: string
+  subcategory_id?: string
+  service_id?: string
+  domain?: string
 }
 
 const SUGGESTION_ICON: Record<HomeSuggestion['type'], React.ReactNode> = {
@@ -63,6 +67,7 @@ const SUGGESTION_ICON: Record<HomeSuggestion['type'], React.ReactNode> = {
   subcategory: <Tag size={14} />,
   product_category: <ShoppingBag size={14} />,
   product_subcategory: <ShoppingBag size={14} />,
+  clarify: <Search size={14} />,
 }
 
 const SUGGESTION_LABEL: Record<HomeSuggestion['type'], string> = {
@@ -73,6 +78,7 @@ const SUGGESTION_LABEL: Record<HomeSuggestion['type'], string> = {
   subcategory: 'Подкатегория мастеров',
   product_category: 'Категория товаров',
   product_subcategory: 'Каталог товаров',
+  clarify: 'Уточнение',
 }
 
 interface HomeClientProps {
@@ -84,13 +90,13 @@ interface HomeClientProps {
 
 const DIVIDER = <div className="h-2 bg-[#f5f5f7]" aria-hidden />
 
-type HeroCat = { label: string; icon: LucideIcon; slug: string; id?: string }
+type HeroCat = { label: string; path: string[]; slug: string; id?: string }
 
 const FALLBACK_CATS: HeroCat[] = [
-  { label: 'Ремонт', icon: Hammer, slug: '' },
-  { label: 'Электрика', icon: Zap, slug: '' },
-  { label: 'Сантехника', icon: Droplets, slug: '' },
-  { label: 'Стройка', icon: BrickWall, slug: '' },
+  { label: 'Ремонт', path: ['Отделка и ремонт'], slug: '' },
+  { label: 'Электрика', path: ['Отделка и ремонт', 'Электромонтаж'], slug: '' },
+  { label: 'Сантехника', path: ['Отделка и ремонт', 'Сантехника'], slug: '' },
+  { label: 'Стройка', path: ['Строительные мастера'], slug: '' },
 ]
 
 const STEPS = [
@@ -233,7 +239,7 @@ export default function HomeClient({
   const suggestAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    const q = catalogQueryForProblem(searchQ)
+    const q = searchQ.trim()
     if (q.length < 2) {
       setSuggestions([])
       setShowSuggestions(false)
@@ -286,22 +292,38 @@ export default function HomeClient({
         router.push(`/products?category=${item.id}`)
       } else if (item.type === 'product_subcategory') {
         router.push(`/products?subcategory=${item.id}`)
+      } else if (item.type === 'clarify') {
+        const params = new URLSearchParams()
+        if (searchQ.trim()) params.set('q', searchQ.trim())
+        if (item.domain) params.set('domain', item.domain)
+        router.push(`/search?${params.toString()}`)
       } else if (item.type === 'category') {
         router.push(`/search?category=${item.id}`)
       } else if (item.type === 'subcategory') {
-        router.push(`/search?subcategory=${item.id}`)
+        const params = new URLSearchParams()
+        params.set('subcategory', item.id)
+        if (item.category_id) params.set('category', item.category_id)
+        router.push(`/search?${params.toString()}`)
+      } else if (item.type === 'service') {
+        const params = new URLSearchParams()
+        params.set('q', item.name)
+        if (item.service_id || item.id) params.set('service', item.service_id || item.id)
+        if (item.category_id) params.set('category', item.category_id)
+        if (item.subcategory_id) params.set('subcategory', item.subcategory_id)
+        if (item.domain) params.set('domain', item.domain)
+        router.push(`/search?${params.toString()}`)
       } else {
         setSearchQ(item.name)
         router.push(`/search?q=${encodeURIComponent(item.name)}`)
       }
     },
-    [router]
+    [router, searchQ]
   )
 
   const heroCats = useMemo((): HeroCat[] => {
     const fromDb = (initialCategories ?? []).slice(0, 4).map((c) => ({
       label: c.name,
-      icon: getMasterCategoryIcon(c.slug, c.name),
+      path: [c.name],
       slug: c.slug,
       id: c.id,
     }))
@@ -452,11 +474,15 @@ export default function HomeClient({
                                 : 'bg-[#f5f5f7] text-[#888]'
                           }`}
                         >
-                          {SUGGESTION_ICON[item.type]}
+                          {item.type === 'category' || item.type === 'subcategory' || item.type === 'service' ? (
+                            <FilterIcon path={iconPathFromSuggestion(item)} size={16} />
+                          ) : (
+                            SUGGESTION_ICON[item.type]
+                          )}
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-[13px] text-[#111] font-medium truncate">{item.name}</span>
-                          <span className="block text-[10px] text-[#999]">{SUGGESTION_LABEL[item.type]}</span>
+                          <span className="block text-[10px] text-[#999]">{item.path || SUGGESTION_LABEL[item.type]}</span>
                         </span>
                       </button>
                     </li>
@@ -488,14 +514,13 @@ export default function HomeClient({
             <span className="text-xs font-semibold">Все</span>
           </Link>
           {heroCats.map((cat) => {
-            const CatIcon = cat.icon
             return (
               <Link
                 key={cat.label}
                 href={cat.id ? `/search?category=${cat.id}` : '/search'}
-                className="flex items-center gap-1.5 bg-[#f5f5f7] border border-[#eee] rounded-full px-3.5 py-1.5 flex-shrink-0"
+                className="flex items-center gap-1.5 bg-[#f5f5f7] border border-[#eee] rounded-full px-3.5 py-1.5 flex-shrink-0 min-h-11"
               >
-                <CatIcon size={16} className="text-slate-500" aria-hidden />
+                <FilterIcon path={cat.path} size={16} className="text-slate-500" />
                 <span className="text-xs text-[#444] font-medium">{cat.label}</span>
               </Link>
             )

@@ -7,7 +7,8 @@ import { useAuth } from '@/app/providers'
 import { supabase, Order } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import OrderGridCard from './OrderGridCard'
-import { getCategoryIcon, countByStatus } from './order-utils'
+import { countByStatus } from './order-utils'
+import FilterIcon from '@/components/catalog/FilterIcon'
 import {
   Check,
   ClipboardList,
@@ -549,10 +550,7 @@ export default function OrdersClient() {
           >
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2 min-w-0">
-                {(() => {
-                  const ActiveIcon = getCategoryIcon(activeOrder.category)
-                  return <ActiveIcon size={20} className="text-[#cc8800] flex-shrink-0" aria-hidden />
-                })()}
+                <FilterIcon path={activeOrder.category ? [activeOrder.category] : []} size={20} className="text-[#cc8800]" />
                 <span className="text-[13px] font-bold text-[#111] truncate">{activeOrder.title}</span>
               </div>
               <span className="text-[8px] font-bold bg-[#fff8e6] text-[#cc8800] px-2 py-1 rounded-full flex-shrink-0">

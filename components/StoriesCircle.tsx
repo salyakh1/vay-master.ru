@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { Story, User } from '@/lib/supabase'
@@ -21,6 +21,12 @@ interface StoriesCircleProps {
   /** Явно показать «+» в начале ряда (лента, товары, мастера) */
   showCreateButton?: boolean
   onStoryCreated?: () => void
+  /** Скрыть плитку «Ваша», если создание уже есть в шапке профиля */
+  hideCreateTile?: boolean
+  /** Увеличивается, когда шапка просит открыть создание истории */
+  createSignal?: number
+  /** Компактная строка ленты, если чужих историй нет */
+  feedCompact?: boolean
 }
 
 export default function StoriesCircle({
@@ -29,9 +35,16 @@ export default function StoriesCircle({
   isOwnProfile = false,
   showCreateButton,
   onStoryCreated,
+  hideCreateTile = false,
+  createSignal = 0,
+  feedCompact = false,
 }: StoriesCircleProps) {
   const [selectedStoryIndex, setSelectedStoryIndex] = useState<number | null>(null)
   const [showCreateStory, setShowCreateStory] = useState(false)
+
+  useEffect(() => {
+    if (createSignal > 0) setShowCreateStory(true)
+  }, [createSignal])
 
   const canCreate =
     (showCreateButton ?? isOwnProfile) &&
@@ -74,10 +87,92 @@ export default function StoriesCircle({
     return null
   }
 
+  const otherStories = currentUser
+    ? storiesArray.filter((item) => item.user.id !== currentUser.id)
+    : storiesArray
+  const ownStories = currentUser
+    ? storiesArray.find((item) => item.user.id === currentUser.id)
+    : undefined
+
+  if (feedCompact && otherStories.length === 0 && (canCreate || ownStories)) {
+    const ownIndex = ownStories ? storiesArray.findIndex((item) => item.user.id === currentUser?.id) : -1
+    return (
+      <>
+        <div className="vf-solo">
+          <button
+            type="button"
+            className="vf-btn"
+            aria-label={ownStories ? 'Смотреть свою историю' : 'Ваша история'}
+            onClick={() => {
+              if (ownStories && ownIndex >= 0) handleStoryClick(ownIndex)
+              else if (canCreate) handleCreateStory()
+            }}
+          >
+            <span className="vf-avatar">
+              {currentUser?.avatar_url ? (
+                <Image
+                  src={currentUser.avatar_url}
+                  alt=""
+                  width={44}
+                  height={44}
+                  className="w-full h-full object-cover"
+                  unoptimized={!String(currentUser.avatar_url).includes('supabase')}
+                />
+              ) : (
+                currentUser?.full_name?.[0]?.toUpperCase() || 'В'
+              )}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="vf-btn"
+            style={{ justifyContent: 'flex-start', flex: 1, minWidth: 0 }}
+            onClick={() => {
+              if (ownStories && ownIndex >= 0) handleStoryClick(ownIndex)
+              else if (canCreate) handleCreateStory()
+            }}
+          >
+            <span className="vf-story-name">{ownStories ? 'Ваша история' : 'Ваша история'}</span>
+          </button>
+          {canCreate ? (
+            <button type="button" className="vf-btn vf-story-cta" onClick={handleCreateStory}>
+              {ownStories ? 'Добавить' : 'Добавить'}
+            </button>
+          ) : null}
+        </div>
+        {selectedStoryIndex !== null && (
+          <StoryViewer
+            stories={storiesArray}
+            initialIndex={selectedStoryIndex}
+            currentUserId={currentUser?.id}
+            onClose={handleCloseViewer}
+          />
+        )}
+        {showCreateStory && currentUser && (
+          <CreateStory
+            userId={currentUser.id}
+            onClose={() => setShowCreateStory(false)}
+            onSuccess={handleStoryCreated}
+          />
+        )}
+      </>
+    )
+  }
+
+  if (storiesArray.length === 0 && hideCreateTile) {
+    return showCreateStory && currentUser ? (
+      <CreateStory
+        userId={currentUser.id}
+        onClose={() => setShowCreateStory(false)}
+        onSuccess={handleStoryCreated}
+      />
+    ) : null
+  }
+
   return (
     <>
       <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-hide">
-        {canCreate && (
+        {canCreate && !hideCreateTile && (
           <button
             type="button"
             onClick={handleCreateStory}

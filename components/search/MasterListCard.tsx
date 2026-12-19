@@ -39,7 +39,7 @@ export function MasterListCard({
 }) {
   const color = AVATAR_COLORS[colorIndex % AVATAR_COLORS.length]
   const initials = getInitials(master.full_name, '??')
-  const specs = getMasterSpecs(master)
+  const specs = getMasterSpecs(master, undefined, matchedServiceIds)
   const rating = master.master_rating ?? 0
   const isPro = isProActive(master)
   const matchedPrice = pickMatchedServicePrice(master.profile_services, {

@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Briefcase, Check } from '@/components/icons'
+import { Check } from '@/components/icons'
+import FilterIcon from '@/components/catalog/FilterIcon'
 import type { CategoryNode } from '@/lib/masterCategoriesTree'
 
 type Props = {
@@ -39,8 +40,6 @@ export default function SpecializationsEditor({
 }: Props) {
   const [step, setStep] = useState<Step>('category')
   const [currentCategoryId, setCurrentCategoryId] = useState('')
-  const [filterImageFailed, setFilterImageFailed] = useState<Set<string>>(new Set())
-
   useEffect(() => {
     if (tree.length > 0 && !currentCategoryId) {
       setCurrentCategoryId(tree[0].id)
@@ -125,7 +124,6 @@ export default function SpecializationsEditor({
           <div className="text-[10px] font-semibold text-[#8e8e93] uppercase tracking-wide">Категория</div>
           <div className="grid grid-cols-3 gap-2">
             {tree.map((cat) => {
-              const showImage = cat.image_url && !filterImageFailed.has(cat.id)
               const hasSelected = cat.subcategories.some((s) => selectedSubcategoryIds.includes(s.id))
               return (
                 <button
@@ -139,17 +137,8 @@ export default function SpecializationsEditor({
                     hasSelected ? 'border-brand-accent ring-1 ring-brand-accent/30' : 'border-[#e5e5ea]'
                   }`}
                 >
-                  <div className="w-full aspect-square bg-[#f2f2f7] flex items-center justify-center relative">
-                    {showImage ? (
-                      <img
-                        src={cat.image_url!}
-                        alt=""
-                        className="w-full h-full object-cover"
-                        onError={() => setFilterImageFailed((prev) => new Set(prev).add(cat.id))}
-                      />
-                    ) : (
-                      <Briefcase size={24} className="text-[#c7c7cc]" />
-                    )}
+                  <div className="w-full aspect-square bg-[#f2f2f7] flex items-center justify-center relative text-slate-500">
+                    <FilterIcon path={[cat.name]} size={32} />
                     {hasSelected && (
                       <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-brand-accent text-white flex items-center justify-center">
                         <Check size={12} strokeWidth={3} />
@@ -197,7 +186,8 @@ export default function SpecializationsEditor({
                   onChange={() => onToggleSubcategory(sub.id)}
                   className="w-4 h-4 shrink-0 accent-[#c0392b]"
                 />
-                <span className="font-medium">{sub.name}</span>
+                <FilterIcon path={[currentCategory.name, sub.name]} size={24} />
+                <span className="font-medium min-w-0 leading-tight">{sub.name}</span>
               </label>
             ))}
           </div>
@@ -232,10 +222,12 @@ export default function SpecializationsEditor({
             {servicesForStep.length === 0 ? (
               <p className="text-sm text-[#8e8e93] py-2">Нет услуг для выбранных подкатегорий</p>
             ) : (
-              servicesForStep.map((svc) => (
+              servicesForStep.map((svc) => {
+                const sub = selectedSubcategoriesInCurrent.find((item) => item.services.some((row) => row.id === svc.id))
+                return (
                 <label
                   key={svc.id}
-                  className={`flex items-center gap-3 border rounded-xl p-3 text-sm cursor-pointer transition-colors ${
+                  className={`flex items-center gap-3 border rounded-xl p-3 text-sm cursor-pointer transition-colors min-h-11 ${
                     selectedServiceIds.includes(svc.id)
                       ? 'border-brand-accent bg-brand-accent/5 text-brand-accent'
                       : 'border-[#e5e5ea] bg-white text-[#1c1c1e]'
@@ -247,9 +239,11 @@ export default function SpecializationsEditor({
                     onChange={() => onToggleService(svc.id)}
                     className="w-4 h-4 shrink-0 accent-[#c0392b]"
                   />
-                  <span className="font-medium">{svc.name}</span>
+                  <FilterIcon path={[currentCategory.name, sub?.name || '', svc.name].filter(Boolean)} size={24} />
+                  <span className="font-medium min-w-0 leading-tight">{svc.name}</span>
                 </label>
-              ))
+                )
+              })
             )}
           </div>
           <p className="text-[10px] text-[#8e8e93]">Выбрано услуг: {selectedServiceIds.length}</p>
