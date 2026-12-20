@@ -1,5 +1,6 @@
 'use client'
 
+import ProductFilterIcon from '@/components/catalog/ProductFilterIcon'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/providers'
@@ -269,7 +270,15 @@ export default function NewProductPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2">
+                  <label className="flex items-center gap-2 text-sm font-medium mb-2">
+                    {categoryId && (
+                      <ProductFilterIcon
+                        category={productCategories.find(c => c.id === categoryId)}
+                        subcategory={productSubcategories.find(s => s.id === subcategoryId && s.category_id === categoryId)}
+                        size={20}
+                        className="text-brand-accent"
+                      />
+                    )}
                     Категория и каталог *
                   </label>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">

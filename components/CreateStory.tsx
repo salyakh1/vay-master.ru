@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { supabase } from '@/lib/supabase'
 import {
@@ -22,9 +22,10 @@ interface CreateStoryProps {
   userId: string
   onClose: () => void
   onSuccess: () => void
+  searchRole?: string
 }
 
-export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryProps) {
+export default function CreateStory({ userId, onClose, onSuccess, searchRole }: CreateStoryProps) {
   const [mediaType, setMediaType] = useState<'photos' | 'video' | null>(null)
   const [photos, setPhotos] = useState<File[]>([])
   const [video, setVideo] = useState<File | null>(null)
@@ -34,6 +35,27 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
   const fileInputRef = useRef<HTMLInputElement>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
   const [showProModal, setShowProModal] = useState(false)
+
+  const urls = useRef(new Set<string>())
+  const pending = useRef(false)
+  const [hint, setHint] = useState('')
+  useEffect(() => {
+    const active = urls.current
+    return () => {
+      active.forEach((url) => URL.revokeObjectURL(url))
+      active.clear()
+    }
+  }, [])
+
+  const preview = (file: File) => {
+    const url = URL.createObjectURL(file)
+    urls.current.add(url)
+    return url
+  }
+  const release = (url: string) => {
+    URL.revokeObjectURL(url)
+    urls.current.delete(url)
+  }
 
   const ensureStoriesAllowed = async () => {
     const { data: profile } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
@@ -55,48 +77,54 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
     const files = Array.from(e.target.files || [])
     if (files.length === 0) return
 
-    // Максимум 4 фото
-    const selectedFiles = files.slice(0, 4)
-    setPhotos(selectedFiles)
+    e.target.value = ''
+    const next = files.slice(0, 4 - photos.length)
+    if (!next.length || pending.current) return
+    setHint(next.length < files.length ? 'Можно добавить до четырёх фотографий.' : '')
+    setPhotos((prev) => [...prev, ...next])
     setMediaType('photos')
-
-    // Создаем превью
-    const previewUrls = selectedFiles.map(file => URL.createObjectURL(file))
-    setPreviews(previewUrls)
+    const extra = next.map(preview)
+    setPreviews((prev) => [...prev, ...extra])
   }
 
   const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (!file || pending.current) return
+    e.target.value = ''
+    setHint('')
 
     // Проверяем длительность видео (максимум 30 секунд)
     const videoElement = document.createElement('video')
     videoElement.preload = 'metadata'
     videoElement.onloadedmetadata = () => {
-      window.URL.revokeObjectURL(videoElement.src)
+      if (!urls.current.has(videoElement.src)) return
+      release(videoElement.src)
       const duration = videoElement.duration
-      if (duration > 30) {
+      if (!Number.isFinite(duration) || duration > 30) {
         alert('Видео должно быть не более 30 секунд')
         return
       }
       setVideo(file)
       setMediaType('video')
-      setPreviews([URL.createObjectURL(file)])
+      setPreviews([preview(file)])
     }
-    videoElement.src = URL.createObjectURL(file)
+    videoElement.onerror = () => {
+      release(videoElement.src)
+      setHint('Не удалось открыть видео. Выберите другой файл.')
+    }
+    videoElement.src = preview(file)
   }
 
   const handleUpload = async () => {
-    const allowed = await ensureStoriesAllowed()
-    if (!allowed) return
-
-    if (!mediaType) return
+    if (pending.current || !mediaType) return
     if (mediaType === 'photos' && photos.length === 0) return
     if (mediaType === 'video' && !video) return
 
+    pending.current = true
     setUploading(true)
 
     try {
+      if (!(await ensureStoriesAllowed())) return
       const mediaUrls: string[] = []
 
       if (mediaType === 'photos') {
@@ -158,7 +186,7 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
       }
 
       // Очищаем превью
-      previews.forEach(url => URL.revokeObjectURL(url))
+      previews.forEach(release)
       setPreviews([])
       setPhotos([])
       setVideo(null)
@@ -169,6 +197,7 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
       console.error('Error creating story:', error)
       alert(`Ошибка: ${error.message || 'Не удалось создать историю'}`)
     } finally {
+      pending.current = false
       setUploading(false)
     }
   }
@@ -177,57 +206,71 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
     const newPhotos = photos.filter((_, i) => i !== index)
     setPhotos(newPhotos)
     const newPreviews = previews.filter((_, i) => i !== index)
-    newPreviews.forEach(url => URL.revokeObjectURL(url))
+    release(previews[index])
+    setHint('')
+    if (!newPhotos.length) setMediaType(null)
     setPreviews(newPreviews)
   }
 
   return (
-    <div className="fixed inset-0 z-[120] bg-black/80 flex items-center justify-center p-4">
-      <div className="bg-bg-primary rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-bg-primary border-b border-border-color px-6 py-4 flex items-center justify-between">
+    <div aria-busy={uploading} className="fixed inset-0 z-[120] bg-black/80 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain">
+        <div className="sticky top-0 z-10 bg-white border-b border-border-light px-4 py-2.5 flex items-center justify-between">
           <h2 className="text-xl font-semibold text-graphite-secondary">Создать историю</h2>
           <button
             onClick={onClose}
-            className="text-text-secondary hover:text-text-primary transition-colors"
+            aria-label="Закрыть создание истории"
+            disabled={uploading}
+            className="grid place-items-center rounded-full h-11 w-11 -mr-2 text-text-secondary hover:text-text-primary transition-colors"
           >
             <X size={24} />
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4">
+          {searchRole && (
+            <p className="text-sm text-slate-600">
+              {searchRole === 'seller' ? 'История появится в разделе «Продавцы».' : 'История появится в разделе «Мастера».'}
+            </p>
+          )}
+          {hint && <p role="status" className="text-sm text-slate-600">{hint}</p>}
           {!mediaType ? (
             // Выбор типа медиа
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-border-light rounded-lg hover:border-brand-accent transition-colors"
+                className="flex flex-col items-center justify-center gap-1.5 min-w-0 px-1 py-5 sm:p-6 bg-[#f8f8fa] border border-border-light rounded-2xl hover:border-brand-accent transition-colors"
               >
-                <ImageIcon size={48} className="text-text-secondary" />
-                <span className="text-graphite-secondary font-medium">Фото (до 4 шт)</span>
+                <ImageIcon size={27} className="text-brand-accent mb-1" aria-hidden />
+                <strong className="text-graphite-secondary text-sm">Фото</strong>
+                <span className="text-xs text-slate-600">До 4 снимков</span>
               </button>
               <button
                 onClick={() => videoInputRef.current?.click()}
-                className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-border-light rounded-lg hover:border-brand-accent transition-colors"
+                className="flex flex-col items-center justify-center gap-1.5 min-w-0 px-1 py-5 sm:p-6 bg-[#f8f8fa] border border-border-light rounded-2xl hover:border-brand-accent transition-colors"
               >
-                <Video size={48} className="text-text-secondary" />
-                <span className="text-graphite-secondary font-medium">Видео (до 30 сек)</span>
+                <Video size={27} className="text-brand-accent mb-1" aria-hidden />
+                <strong className="text-graphite-secondary text-sm">Видео</strong>
+                <span className="text-xs text-slate-600">До 30 секунд</span>
               </button>
             </div>
           ) : (
             // Превью и загрузка
             <div className="space-y-4">
               {mediaType === 'photos' && (
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3">
                   {previews.map((preview, index) => (
-                    <div key={index} className="relative group">
+                    <div key={preview} className="relative group">
                       <img
                         src={preview}
-                        alt={`Preview ${index + 1}`}
-                        className="w-full h-48 object-cover rounded-lg"
+                        alt={`Фото ${index + 1}`}
+                        className="w-full aspect-square object-cover rounded-xl"
                       />
                       <button
+                        aria-label={`Удалить фото ${index + 1}`}
+                        disabled={uploading}
                         onClick={() => handleRemovePhoto(index)}
-                        className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 bg-black/65 text-white rounded-full p-2.5 hover:bg-black/80"
                       >
                         <X size={16} />
                       </button>
@@ -235,8 +278,10 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
                   ))}
                   {photos.length < 4 && (
                     <button
+                      disabled={uploading}
+                      aria-label="Добавить ещё фото"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center justify-center h-48 border-2 border-dashed border-border-light rounded-lg hover:border-brand-accent transition-colors"
+                      className="flex items-center justify-center aspect-square border-2 border-dashed border-border-light rounded-lg hover:border-brand-accent transition-colors"
                     >
                       <Plus size={32} className="text-text-secondary" />
                     </button>
@@ -256,10 +301,12 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
 
               {/* Поле для описания */}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-graphite-secondary">
+                <label htmlFor="create-story-description" className="text-sm font-medium text-graphite-secondary">
                   Описание (необязательно)
                 </label>
                 <textarea
+                  id="create-story-description"
+                  disabled={uploading}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Добавьте описание к истории..."
@@ -271,24 +318,26 @@ export default function CreateStory({ userId, onClose, onSuccess }: CreateStoryP
                 </div>
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <button
                   onClick={handleUpload}
                   disabled={uploading || (mediaType === 'photos' && photos.length === 0) || (mediaType === 'video' && !video)}
-                  className="flex-1 btn bg-brand-accent text-white hover:bg-brand-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 rounded-xl min-h-11 py-2.5 px-3 font-semibold text-sm bg-brand-accent text-white hover:bg-brand-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {uploading ? 'Загрузка...' : 'Опубликовать'}
                 </button>
                 <button
+                  disabled={uploading}
                   onClick={() => {
+                    setHint('')
                     setMediaType(null)
                     setPhotos([])
                     setVideo(null)
                     setDescription('')
-                    previews.forEach(url => URL.revokeObjectURL(url))
+                    previews.forEach(release)
                     setPreviews([])
                   }}
-                  className="btn border border-border-color hover:bg-bg-secondary"
+                  className="rounded-xl min-h-11 py-2.5 px-3 font-semibold text-sm border border-border-light hover:bg-bg-secondary"
                 >
                   Отмена
                 </button>

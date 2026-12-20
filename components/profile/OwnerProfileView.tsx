@@ -12,6 +12,7 @@ import { catalogPathFromLabel } from '@/lib/catalog-icons'
 import type { Offer, Role } from '@/lib/owner-profile-model'
 import { Camera, ChevronDown, MapPin, Pencil, Plus, Star, Wrench } from '@/components/icons'
 import StoriesCircle from '@/components/StoriesCircle'
+import { StoreFeedback, StoreInfo, useSellerFeedback } from './SellerOwnerPanels'
 import SellerProductsSection from '@/components/profile/SellerProductsSection'
 import type { PricedServiceItem } from '@/components/profile/ProfileServicesSheet'
 import { getInitials, yearsOnSiteLabel } from '@/components/profile/profile-utils'
@@ -44,13 +45,14 @@ type Props = {
   reviewsLoading: boolean
   reviewsExpanded: boolean
   reviewsSectionRef: RefObject<HTMLDivElement>
-  sellerReviews: ReviewPreview[]
-  productReviews: ReviewPreview[]
+  productsError?: boolean
+  retryProducts: () => void
+  jumpToItems: boolean
   replyingToReview: string | null
   onReply: (reviewId: string) => void
   onCancelReply: () => void
   onReplySuccess: () => void
-  onDeleteReview: (reviewId: string, kind: 'master' | 'seller' | 'product') => void
+  onDeleteReview: (reviewId: string, kind: 'master' | 'seller' | 'product') => Promise<boolean>
   portfolioItems: PortfolioItem[]
   portfolioCount: number | null
   portfolioHasMore: boolean
@@ -138,7 +140,14 @@ export default function OwnerProfileView(props: Props) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const rating = role === 'master' ? profile.master_rating : role === 'seller' ? profile.seller_rating : undefined
+  const feedback = useSellerFeedback(role === 'seller' ? profile.id : undefined)
+  const ready = props.productsCount != null || props.productsError
+  useEffect(()=>{
+    if (role !== 'seller' || !props.jumpToItems || !ready) return
+    const frame = requestAnimationFrame(()=>document.getElementById('items')?.scrollIntoView({block:'start'}))
+    return ()=>cancelAnimationFrame(frame)
+  },[role,props.jumpToItems,ready])
+  const rating = role === 'master' ? profile.master_rating : role === 'seller' ? feedback.index?.rating : undefined
   const canStories = role === 'master' || role === 'seller'
   const aboutText = profile.description?.trim() || ''
   const firstReview = props.reviews.find((review) => review.comment || review.rating)
@@ -153,7 +162,7 @@ export default function OwnerProfileView(props: Props) {
       : role === 'seller'
         ? [
             { id: 'rating' as const, label: 'Рейтинг', value: rating ?? null, icon: <Star size={14} className="text-[#eab308]" />, onSelect: () => scrollTo('reviews') },
-            { id: 'reviews' as const, label: 'Отзывы', value: props.reviewsCount, onSelect: () => scrollTo('reviews') },
+            { id: 'reviews' as const, label: 'Отзывы', value: feedback.index?.counts.all, onSelect: () => scrollTo('reviews') },
             { id: 'products' as const, label: 'Товары', value: props.productsCount, onSelect: () => scrollTo('items') },
             { id: 'following' as const, label: 'Подписки', value: props.followingCount, onSelect: props.onFollowing },
           ]
@@ -186,7 +195,7 @@ export default function OwnerProfileView(props: Props) {
     )
   }
 
-  if (role === 'master' || role === 'seller') {
+  if (role === 'master') {
     sections.reviews = (
       <div ref={props.reviewsSectionRef} id="reviews">
         {props.reviewsExpanded ? (
@@ -201,36 +210,25 @@ export default function OwnerProfileView(props: Props) {
           >
             {props.reviewsLoading ? (
               <p className="vm-copy">Загрузка…</p>
-            ) : props.reviews.length === 0 && props.productReviews.length === 0 ? (
+            ) : props.reviews.length === 0 ? (
               <p className="vm-copy">Пока нет отзывов</p>
             ) : (
               <>
-                {(role === 'seller' ? props.sellerReviews : props.reviews).map((review) => (
+                {props.reviews.map((review) => (
                   <ReviewCard
                     key={review.id}
                     review={review as any}
-                    reviewType={role === 'seller' ? 'seller' : 'master'}
+                    reviewType="master"
                     currentUser={props.currentUser}
                     onReply={props.onReply}
-                    onDelete={(reviewId) => props.onDeleteReview(reviewId, role === 'seller' ? 'seller' : 'master')}
+                    onDelete={(reviewId) => props.onDeleteReview(reviewId, 'master')}
                     showReplies={role === 'master'}
                   />
                 ))}
-                {role === 'seller' &&
-                  props.productReviews.map((review) => (
-                    <ReviewCard
-                      key={review.id}
-                      review={review as any}
-                      reviewType="product"
-                      currentUser={props.currentUser}
-                      onReply={props.onReply}
-                      onDelete={(reviewId) => props.onDeleteReview(reviewId, 'product')}
-                    />
-                  ))}
                 {props.replyingToReview ? (
                   <ReviewReplyForm
                     reviewId={props.replyingToReview}
-                    reviewType={role === 'seller' ? 'seller' : 'master'}
+                    reviewType="master"
                     currentUserId={props.currentUser.id}
                     onSuccess={props.onReplySuccess}
                     onCancel={props.onCancelReply}
@@ -325,38 +323,17 @@ export default function OwnerProfileView(props: Props) {
   }
 
   if (role === 'seller') {
-    sections.about = (
-      <OwnerSection
-        id="info"
-        title="О магазине"
-        action={
-          <Link href="/settings?open=profile" className="vm-link">
-            Изменить
-          </Link>
-        }
-      >
-        {aboutText ? (
-          <p className="vm-copy">{aboutText}</p>
-        ) : (
-          <p className="vm-copy">
-            Добавьте описание магазина.{' '}
-            <Link href="/settings?open=profile" className="vm-link">
-              Заполнить
-            </Link>
-          </p>
-        )}
-      </OwnerSection>
-    )
+    sections.about = <StoreInfo profile={profile} onMap={props.onShowStoreMap}/>
+    sections.reviews = <StoreFeedback model={feedback} user={props.currentUser} remove={props.onDeleteReview}/>
     sections.products = (
-      <div id="items">
+      <div id="items" className="so-catalog">
         <SellerProductsSection
           products={props.products}
-          totalCount={props.productsCount || props.products.length}
+          totalCount={props.productsCount ?? props.products.length}
+          pending={props.productsCount == null && !props.productsError}
+          failed={props.productsError}
+          retry={props.retryProducts}
           isOwnProfile
-          storeAddress={profile.store_address}
-          city={profile.city}
-          hasMap={profile.seller_lat != null && profile.seller_lng != null}
-          onShowMap={props.onShowStoreMap}
           hasMore={props.productsHasMore}
           loadMoreRef={props.productsLoadMoreRef}
           embedded
@@ -427,7 +404,7 @@ export default function OwnerProfileView(props: Props) {
     )
   }
 
-  return (
+  const content = (
     <OwnerProfileTab
       accountName={profile.full_name}
       role={role}
@@ -495,4 +472,5 @@ export default function OwnerProfileView(props: Props) {
       extraContent={props.extraContent}
     />
   )
+  return role === 'seller' ? <div className="so-owner">{content}</div> : content
 }

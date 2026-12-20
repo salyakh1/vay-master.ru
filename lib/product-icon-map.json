@@ -1,0 +1,488 @@
+[
+  {
+    "slug": "roofing-gutters", "name": "Кровля и водостоки", "d": "M2 12 12 3l10 9M5 13v7h11v-7M17 10h5q0 4-3 4v7",
+    "children": [
+      {"slug": "roofing-gutters-slate", "name": "Шифер", "d": "M2 17 6 6q2-3 4 0t4 0t4 0l4 11q-2-4-5 0t-5 0t-5 0t-5 0M10 6 7 17m7-11-2 11m6-11-1 11"},
+      {"slug": "roofing-gutters-metal-tiles", "name": "Металлочерепица", "d": "M2 18 7 5h13l2 13q-3 3-6 0-3 3-7 0-4 3-7 0M5 11q3 2 5 0 3 2 5 0 3 2 6 0M12 5 9 18m7-13v13"},
+      {"slug": "roofing-gutters-proflist", "name": "Профнастил", "d": "M2 17l2-4h4l1 4h5l1-4h4l1 4h2M4 13l3-8h4l-3 8m7 0 1-8h4l-1 8m-9-4h5"},
+      {"slug": "roofing-gutters-shingles", "name": "Гибкая черепица", "d": "M3 5h18v5l-3 3-3-3-3 3-3-3-3 3-3-3ZM3 13v4l4 3 5-3 5 3 4-3v-4M12 13v4M9 5v5m6-5v5"},
+      {"slug": "roofing-gutters-membranes", "name": "Кровельные мембраны", "d": "M3 12a4 7 0 1 0 8 0a4 7 0 1 0 -8 0ZM6 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0ZM7 5h10q4 0 4 6M7 19h15l-4-5h-7"},
+      {"slug": "roofing-gutters-snow-guards", "name": "Снегозадержатели", "d": "M2 18 19 5M7 14v-4l5 1M13 9V5l4 1M6 20h15M17 13v4m-2-2h4"},
+      {"slug": "roofing-gutters-eaves", "name": "Карнизные изделия", "d": "M2 7h20v4H2ZM5 11v9m5-9v5l-5 4m9-9v9m5-9v5l-5 4"},
+      {"slug": "roofing-gutters-pipes", "name": "Водосточные трубы", "d": "M3 3h8v5l6 4v6h4v3h-8v-7l-6-4V6H3ZM11 6H7m6 10h4"},
+      {"slug": "roofing-gutters-funnels-gutters", "name": "Воронки и желоба", "d": "M2 4h20v4l-8 5v7h-4v-7L2 8ZM2 8h20M10 17h4"},
+      {"slug": "roofing-gutters-passages-aerators", "name": "Проходки и аэраторы", "d": "M3 20l4-6h10l4 6ZM9 14V8h6v6M5 8l2-5h10l2 5ZM9 5h6"}
+    ]
+  },
+  {
+    "slug": "facades-cladding", "name": "Фасады и облицовка", "d": "M3 21V5l12-3v19H3M15 9h6v12h-6M7 8l4-1M7 12l4-1M7 16l4-1",
+    "children": [
+      {"slug": "facades-cladding-siding", "name": "Сайдинг", "d": "M4 3h16l2 5H6ZM4 9l2 5h16l-2-5M4 15l2 5h16l-2-5"},
+      {"slug": "facades-cladding-panels", "name": "Фасадные панели", "d": "M4.5 3h15q1.5 0 1.5 1.5v15q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-15q0 -1.5 1.5 -1.5ZM10 3v18M3 13h7m0-5h11m-11 8h11"},
+      {"slug": "facades-cladding-decor-plaster", "name": "Декоративная штукатурка", "d": "M2 18 9 6l6 6ZM11 8l4-4 5 5-4 4M3 21h18m-8-4h6"},
+      {"slug": "facades-cladding-clinker", "name": "Клинкерная плитка", "d": "M3.5 5h17q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM2 12h20M8 5v7m7 0v7"},
+      {"slug": "facades-cladding-stone", "name": "Фасадный камень", "d": "M3 6l6-3 6 3 6-1v14l-6 2-5-3-7 1ZM9 3l1 7-7 3m7-3 6 2 5-3m-5 3-1 9"},
+      {"slug": "facades-cladding-composite", "name": "Композитные панели", "d": "M2 7l10-4 10 4-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"},
+      {"slug": "facades-cladding-vent", "name": "Вентилируемые фасады", "d": "M3 3h5v18H3Zm13 0h5v18h-5M12 20V5m-2 2 2-3 2 3M3 9h5m-5 6h5"},
+      {"slug": "facades-cladding-insulated", "name": "Утепленные системы", "d": "M4.5 3h15q1.5 0 1.5 1.5v15q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-15q0 -1.5 1.5 -1.5ZM8 3v18m8-18v18M9 18l6-4-6-4 6-4M3 9h5m8 6h5"},
+      {"slug": "facades-cladding-subsystems", "name": "Подсистемы и крепеж", "d": "M3 3h5v13h13v5H3ZM5.2 7a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM5.2 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM11.7 18.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM16.7 18.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM8 13l6 3"},
+      {"slug": "facades-cladding-paints", "name": "Фасадные краски", "d": "M4.5 4h11q1.5 0 1.5 1.5v3q0 1.5 -1.5 1.5h-11q-1.5 0 -1.5 -1.5v-3q0 -1.5 1.5 -1.5ZM17 7h4v6l-10 2v2M10 17h2q1 0 1 1v3q0 1 -1 1h-2q-1 0 -1 -1v-3q0 -1 1 -1ZM3 13v3m3-3v1"},
+      {"slug": "facades-natural-stone", "name": "Природный камень", "d": "M2 16 6 7l7-4 6 5 3 9-8 4-9-1ZM6 7l6 4 7-3m-7 3-2 9"},
+      {"slug": "facades-imitation-stone", "name": "Имитация природного камня", "d": "M2 8l5-4h13l2 4-5 5H3ZM2 17l4-4m15 0-5 7H4l-2-3M9 4l-2 9m6 0-3 7"}
+    ]
+  },
+  {
+    "slug": "insulation", "name": "Утеплители и изоляция", "d": "M2 6l10-4 10 4-10 4ZM2 10l10 4 10-4M2 14l10 4 10-4M2 18l10 4 10-4",
+    "children": [
+      {"slug": "insulation-mineral-wool", "name": "Минеральная вата", "d": "M3.5 5h17q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM5 14q1-10 3-2t3 0 3 0 3 0 2-2"},
+      {"slug": "insulation-polystyrene", "name": "Пенополистирол", "d": "M4.5 4h15q1.5 0 1.5 1.5v13q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-13q0 -1.5 1.5 -1.5ZM6 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM12.5 14a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM6.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM14.7 8a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "insulation-ecowool", "name": "Эковата", "d": "M4 16q-2-8 6-10 7-1 10-4 3 19-11 17M2 22l13-12M8 16v-5m3 2h5"},
+      {"slug": "insulation-pir-pur", "name": "PIR/PUR плиты", "d": "M2 8l12-5 8 4-12 6ZM2 8v8l8 5 12-6V7M10 13v8M2 12l8 5 12-6"},
+      {"slug": "insulation-foil", "name": "Фольгированные", "d": "M3 21V7h10l8 8v6ZM13 7v8h8M16 5h5M19 2v6M7 12l2-2m-2 7 3-3"},
+      {"slug": "insulation-inter-crown", "name": "Межвенцовые", "d": "M5 4h14q3 0 3 3v0q0 3 -3 3h-14q-3 0 -3 -3v0q0 -3 3 -3ZM5 14h14q3 0 3 3v0q0 3 -3 3h-14q-3 0 -3 -3v0q0 -3 3 -3ZM3 12h18M6 7h4m4 10h4"},
+      {"slug": "insulation-sound", "name": "Шумоизоляция", "d": "M2 10h4l5-5v14l-5-5H2ZM15 9q3 3 0 6M20 4v16"},
+      {"slug": "insulation-pipes", "name": "Для труб", "d": "M3 12a5 8 0 1 0 10 0a5 8 0 1 0 -10 0ZM6 12a2 4 0 1 0 4 0a2 4 0 1 0 -4 0ZM8 4h8a5 8 0 0 1 0 16H8m5-8h8"},
+      {"slug": "insulation-roof", "name": "Для кровли", "d": "M2 12 12 3l10 9M3 16l9-9 9 9M5 21l7-10 7 10M5 21h14"},
+      {"slug": "insulation-reflective", "name": "Отражающая", "d": "M2 20h20M4 4l8 11 8-11M15 4h5v5M2 15h4m-2-2v4"}
+    ]
+  },
+  {
+    "slug": "waterproofing-sealants", "name": "Гидроизоляция и герметики", "d": "M12 2q2 4 6 9a7 7 0 1 1-12 0Q10 6 12 2ZM9 15q0 3 3 3M3 5h4M5 3v4",
+    "children": [
+      {"slug": "waterproofing-roll", "name": "Рулонная", "d": "M2 14a5 5 0 1 0 10 0a5 5 0 1 0 -10 0ZM5 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM7 9l10-5q5 0 5 6L12 15M7 19h14v-3"},
+      {"slug": "waterproofing-coating", "name": "Обмазочная", "d": "M3 6h13v7H3ZM6 6V3m4 3V3m3 3V3M7 13v3h5v-3M8 16v5h3v-5M17 19q-3-2 2-7 5 7 0 8"},
+      {"slug": "waterproofing-penetrating", "name": "Проникающая", "d": "M2 12h6m8 0h6M5 16v5m-2-2 2 2 2-2m10-3v5m-2-2 2 2 2-2M12 2q-7 9 0 9t0-9M12 14v4"},
+      {"slug": "waterproofing-pvc", "name": "ПВХ мембраны", "d": "M2 9l11-5 9 5-11 5ZM2 13l9 5 11-5M3 17l8 4 10-5M7 7l9 5"},
+      {"slug": "sealants-silicone", "name": "Силиконовые герметики", "d": "M3 19 14 8l4 4L7 23ZM12 10l4 4M15 9l6-6-4 8M3 19l4 4M6 12l-3 3"},
+      {"slug": "sealants-polyurethane", "name": "Полиуретановые герметики", "d": "M8 7h8v13H8ZM8 16h8M10 7l2-5 2 5M5 20h14M11 11h2"},
+      {"slug": "sealants-foam", "name": "Монтажные пены", "d": "M6.5 9h7q1.5 0 1.5 1.5v9q0 1.5 -1.5 1.5h-7q-1.5 0 -1.5 -1.5v-9q0 -1.5 1.5 -1.5ZM8 9V6h4v3m-2-3V3h9v3M5 13h10M19 9v3m-2-1h4"},
+      {"slug": "waterproofing-tapes", "name": "Ленты", "d": "M2 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM6 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM18 12v4l4 4H10"},
+      {"slug": "waterproofing-bitumen", "name": "Битумные мастики", "d": "M4 7h16l-2 14H6ZM7 7a5 5 0 0 1 10 0M4 11h16M9 15h6m-6 3h6"},
+      {"slug": "waterproofing-primers", "name": "Праймеры", "d": "M7 3h8v4l4 4v10H4V11l3-4ZM7 7h8M8 11h7v6H8ZM10 4v1"}
+    ]
+  },
+  {
+    "slug": "fences-gates", "name": "Заборы, ворота, ограждения", "d": "M4 21V6l3-3 3 3v15M14 21V6l3-3 3 3v15M2 10h2m6 0h4m6 0h2M2 16h2m6 0h4m6 0h2",
+    "children": [
+      {"slug": "fences-proflist", "name": "Профлист", "d": "M3 3v18m18-18v18M3 6h18M3 18h18M7 6v12m5-12v12m5-12v12"},
+      {"slug": "fences-pickets", "name": "Штакетник", "d": "M3 20V7l2-3 2 3v13m3 0V7l2-3 2 3v13m3 0V7l2-3 2 3v13M2 12h20"},
+      {"slug": "fences-chain-link", "name": "Сетка рабица", "d": "M4.5 4h15q1.5 0 1.5 1.5v13q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-13q0 -1.5 1.5 -1.5ZM3 10l9 10M3 4l18 16M12 4l9 9M3 14l9-10M3 20 21 4M12 20l9-10"},
+      {"slug": "fences-concrete", "name": "Бетонные секции", "d": "M2 4h4v17H2Zm16 0h4v17h-4M6 7h12M6 13h12M6 19h12"},
+      {"slug": "fences-posts-rails", "name": "Столбы и лаги", "d": "M5 21V3h3v18m8 0V3h3v18M2 8h20M2 16h20"},
+      {"slug": "gates-swing", "name": "Ворота распашные", "d": "M2 20V5l8 3v9Zm20 0V5l-8 3v9ZM6 10v4m12-4v4"},
+      {"slug": "gates-sliding", "name": "Ворота откатные", "d": "M3 6h12q1 0 1 1v10q0 1 -1 1h-12q-1 0 -1 -1v-10q0 -1 1 -1ZM3 17 15 7m2 5h5m-2-2 2 2-2 2M2 21h20"},
+      {"slug": "wickets", "name": "Калитки", "d": "M5 21V7a7 5 0 0 1 14 0v14ZM5 9h14m-14 8h14m-11-8v8m4-8v8m4-4h1"},
+      {"slug": "gates-automation", "name": "Автоматика ворот", "d": "M6 9h6q2 0 2 2v9q0 2 -2 2h-6q-2 0 -2 -2v-9q0 -2 2 -2ZM7 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM8 19h2M11 6q4 0 6 5M11 2q8 0 11 9"},
+      {"slug": "fences-hardware", "name": "Фурнитура и крепеж", "d": "M3 5h6v14H3ZM9 8h7l6 4-6 4H9M9 5v14M13.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"}
+    ]
+  },
+  {
+    "slug": "landscaping-outdoor", "name": "Благоустройство и ландшафт", "d": "M9 20V9M4 14a4 4 0 0 1-1-7 6 6 0 0 1 12 0q5 5-1 7ZM2 21q10-3 20 0M17 18q-1-5 5-6 0 5-5 6",
+    "children": [
+      {"slug": "landscape-pavers", "name": "Тротуарная плитка", "d": "M2 9l6-4h8l6 4-6 4H8ZM2 9v6l6 4h8l6-4V9M8 13v6m8-6v6"},
+      {"slug": "landscape-curbs", "name": "Бордюры", "d": "M2 12 16 4l6 3v6L8 21l-6-3ZM2 12l6 3 14-8M8 15v6M9 8l6 3v6"},
+      {"slug": "landscape-geotextile", "name": "Геотекстиль", "d": "M3 4h16q5 0 2 6l-6 10H2L8 9q2-5-5-5v6h5M8 13h11M6 16h11m-7-6-5 9m10-9-5 9"},
+      {"slug": "landscape-lawn", "name": "Газон рулонный", "d": "M2 14a5 5 0 1 0 10 0a5 5 0 1 0 -10 0ZM6 14q0-3 3-1t-1 3M7 19h15M12 15h9M16 15l-2-5m4 5V7m2 8 2-5"},
+      {"slug": "landscape-irrigation", "name": "Системы полива", "d": "M6 21h12M12 21V10M8 10h8M12 8Q8 1 3 7M12 8q4-7 9-1M3 10v1m18-1v1M12 2v2"},
+      {"slug": "landscape-drainage", "name": "Дренаж", "d": "M2 12h20M4 15h16v5H4ZM8 15v5m4-5v5m4-5v5M12 3v6m-3-3 3 3 3-3"},
+      {"slug": "landscape-gabions", "name": "Габионы", "d": "M3 6h18q1 0 1 1v11q0 1 -1 1h-18q-1 0 -1 -1v-11q0 -1 1 -1ZM2 12h20M8 6v13M16 6v13M2 12l6-6m0 13 8-7m0-6 6 6"},
+      {"slug": "landscape-lighting", "name": "Садовый свет", "d": "M12 21v-8M7 21h10M5 9h14l-3-5H8ZM8 9l1 5h6l1-5M12 4V2M4 13l-2 2m18-2 2 2"},
+      {"slug": "landscape-mulch", "name": "Мульча и щепа", "d": "M4 9l7-6 2 4-7 5ZM11 14l9-6 1 4-8 5ZM3 18l5-3 3 4-6 2ZM16 20h5"},
+      {"slug": "landscape-paths", "name": "Садовые дорожки", "d": "M3 22q15-6 6-11T9 2m6 0q-5 4 1 7t1 13M8 16l9 1M11 12l7-1"},
+      {"slug": "landscape-bruschatka", "name": "Брусчатка", "d": "M3 6l6-3 6 3-6 4ZM9 10l6-4 6 4-6 4-6-4M3 14l6-4 6 4-6 4ZM3 6v4l3 2m-3 2v4l6 3 6-4v-3m6-4v4l-6 3"}
+    ]
+  },
+  {
+    "slug": "building-mixes", "name": "Строительные смеси", "d": "M6 3h12l-2 4q5 6 4 14H4Q3 13 8 7ZM8 7h8M8 16l3-4 5 4Z",
+    "children": [
+      {"slug": "building-mixes-cement", "name": "Цемент", "d": "M5 3h14l-2 4 2 14H5L7 7ZM7 7h10M14 11h-4v6h4"},
+      {"slug": "building-mixes-sand-concrete", "name": "Пескобетон", "d": "M4 4h11l-2 4 2 7M6 8l-3 9h6M6 8h7M9 20l5-5 5 1 3 4ZM15.7 18a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "building-mixes-tile-adhesive", "name": "Клей плиточный", "d": "M3 10h18v8h-3v-2h-3v2h-3v-2H9v2H6v-2H3ZM7 10V6h10v4"},
+      {"slug": "building-mixes-plaster", "name": "Штукатурки", "d": "M3 20 13 7l5 5ZM15 9l6-6M3 20h14M7 20l-1 2"},
+      {"slug": "building-mixes-putty", "name": "Шпаклевки", "d": "M4 3h16l-4 10H8ZM8 13h8M11 13v8h2v-8M8 7h8"},
+      {"slug": "building-mixes-self-leveling", "name": "Наливные полы", "d": "M3 6l7-4 5 8-7 4ZM5 18q0 3 8 3t8-3q0-2-5-2M15 10v8m-5 0h8"},
+      {"slug": "building-mixes-screed", "name": "Стяжка", "d": "M2 15h20v4H2ZM4 11h16M8 11V6h8v5M7 19v2m10-2v2"},
+      {"slug": "building-mixes-primers", "name": "Грунтовки", "d": "M6 3h10v4l4 4v10H4V10l2-3ZM6 7h10M12 11q-5 6 0 6t0-6"},
+      {"slug": "building-mixes-masonry", "name": "Кладочные смеси", "d": "M2 13h20v7H2ZM12 13v7M3 10l7-6 5 6ZM12 7l7-4"},
+      {"slug": "building-mixes-grout", "name": "Затирки", "d": "M3 4h18v16H3ZM12 4v16M3 12h18M9 8l3-2 3 2m-6 8 3 2 3-2"}
+    ]
+  },
+  {
+    "slug": "bulk-materials", "name": "Сыпучие материалы", "d": "M2 19l7-12q3-4 6 1l7 11ZM7 16l2-3M13.7 14a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM11.7 10a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM15.7 5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z",
+    "children": [
+      {"slug": "bulk-sand", "name": "Песок", "d": "M2 19l7-8 4-1 9 9ZM8 6l1-2m4 2 1-2m4 5 1-2M9.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM13.7 16a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "bulk-gravel", "name": "Щебень", "d": "M2 19l2-7 5-1 2 7Zm11-2 2-6 6 2 1 6-7 2ZM6 7l3-5 6 2-1 5Z"},
+      {"slug": "bulk-expanded-clay", "name": "Керамзит", "d": "M2 16a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM11 15a5 5 0 1 0 10 0a5 5 0 1 0 -10 0ZM7 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM17.7 6a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "bulk-gravel-round", "name": "Гравий", "d": "M2 17a5 3 0 1 0 10 0a5 3 0 1 0 -10 0ZM13 17a4 3 0 1 0 8 0a4 3 0 1 0 -8 0ZM9 9a5 4 0 1 0 10 0a5 4 0 1 0 -10 0ZM4.7 7a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "bulk-pgs", "name": "ПГС", "d": "M2 19l8-12 6 8M14 19l3-5 4 1 1 4ZM5 9l1-2M8.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM10.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "bulk-screenings", "name": "Отсев", "d": "M3 5h18l-3 8H6ZM4 9h16M9 5l2 8m4-8-2 8M8 16v1m5 1v2m4-4v1"},
+      {"slug": "bulk-clay", "name": "Глина", "d": "M3 19V9l5-4h11l2 3v9l-4 3ZM3 9l13 1 5-2M16 10v10M8 5l4 5-4 4 3 5"},
+      {"slug": "bulk-lime", "name": "Известь", "d": "M2 20l6-11 6 2 8 9ZM11 15h4m-2-2v4M17 4h4m-2-2v4"},
+      {"slug": "bulk-soil", "name": "Чернозем/грунт", "d": "M2 19q6-9 10-5 5-4 10 5ZM12 14V8M12 11Q5 11 5 5q7 0 7 6M12 8q0-6 7-6 0 6-7 6"},
+      {"slug": "bulk-sand-gravel", "name": "Песчано-гравий", "d": "M2 20l6-8 4 1 4-7 6 14ZM7 8l2-3M12 17a3 1.5 0 1 0 6 0a3 1.5 0 1 0 -6 0ZM8.7 16a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"}
+    ]
+  },
+  {
+    "slug": "masonry-blocks-jbi", "name": "Кирпич, блоки, ЖБИ", "d": "M3.5 4h17q1.5 0 1.5 1.5v13q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-13q0 -1.5 1.5 -1.5ZM2 9h20M2 15h20M9 4v5m6 0v6m-6 0v5",
+    "children": [
+      {"slug": "masonry-ceramic-brick", "name": "Кирпич керамический", "d": "M2 9l11-5 9 4v7l-11 5-9-4ZM2 9l9 4 11-5M11 13v7M7.7 9a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM11.7 7a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM14.7 9a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "masonry-silicate-brick", "name": "Кирпич силикатный", "d": "M2 8l7-4 13 4v8l-7 4-13-4ZM2 8l13 4 7-4m-7 4v8"},
+      {"slug": "masonry-aerated-block", "name": "Газоблок", "d": "M3 7l5-3 13 3v11l-5 3-13-3ZM3 7l13 3 5-3M16 10v11M6.7 11a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM10.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM5.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "masonry-foam-block", "name": "Пеноблок", "d": "M3.5 5h17q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM5 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM12 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM16.7 9a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM6.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "masonry-ceramic-block", "name": "Керамоблок", "d": "M3 6l6-3 12 3v12l-6 3-12-3ZM3 6l12 3 6-3M15 9v12M7 10v5m4-4v5"},
+      {"slug": "masonry-lintels", "name": "Перемычки", "d": "M2 7h20v5H2ZM3 12v8h4v-8m10 0v8h4v-8M5 4h14"},
+      {"slug": "masonry-slabs", "name": "Плиты перекрытия", "d": "M2 12l7-7h13v6l-7 7H2ZM2 12h13l7-7M15 12v6M4.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM7.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM10.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "masonry-rings", "name": "Колодезные кольца", "d": "M3 6a9 3 0 1 0 18 0a9 3 0 1 0 -18 0ZM3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0"},
+      {"slug": "masonry-fbs", "name": "ФБС блоки", "d": "M2 7h20v3h-2v4h2v4H2v-4h2v-4H2ZM6 7V4h3v3m6 0V4h3v3M8 12h8"},
+      {"slug": "masonry-curbs", "name": "Бордюры/поребрики", "d": "M2 18v-6l5-7h9l6 5v8ZM2 12h13l7-2m-7 2v6M7 5l8 7"},
+      {"slug": "masonry-brick-general", "name": "Кирпич", "d": "M3 7h18q1 0 1 1v8q0 1 -1 1h-18q-1 0 -1 -1v-8q0 -1 1 -1ZM5 10h14"},
+      {"slug": "masonry-peplo-block", "name": "Пепло блок", "d": "M3 6h18v12H3ZM6 10h4v4H6Zm8 0h4v4h-4Z"},
+      {"slug": "masonry-slag-block", "name": "Шлакоблок", "d": "M2 8l6-4h14v12l-6 4H2ZM2 8h14l6-4m-6 4v12M6 12v4m6-4v4"},
+      {"slug": "masonry-adobe-blocks", "name": "Саманные блоки", "d": "M3 8l3-2 5 1 4-2 6 2v10l-5 2-5-2-4 1-4-2ZM8 10l-2 3m5-2 2 3m3 0 2-4"}
+    ]
+  },
+  {
+    "slug": "lumber-panels", "name": "Пиломатериалы и листовые материалы", "d": "M2 8l12-5 8 4-12 5ZM2 8v9l8 4 12-5V7M10 12v9M2 13l8 4 12-5M6 10l12-5",
+    "children": [
+      {"slug": "lumber-timber", "name": "Брус", "d": "M3 12 14 3h7v8l-11 10H3ZM3 12h7l11-9M10 12v9M6.2 16a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "lumber-boards", "name": "Доска", "d": "M2 15 17 4l5 4v4L7 21l-5-3ZM2 15l5 3L22 8M7 18v3M9 12l6-4"},
+      {"slug": "lumber-osb", "name": "ОСП/OSB", "d": "M4.5 4h15q1.5 0 1.5 1.5v13q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-13q0 -1.5 1.5 -1.5ZM6 9l3-2m4 0 4 3M7 13l3 3m3-2 4-1"},
+      {"slug": "lumber-plywood", "name": "Фанера", "d": "M2 11 13 4l9 5-11 7ZM2 14l9 5 11-7M11 16v3M8 10l6-3"},
+      {"slug": "lumber-mdf-hdf", "name": "МДФ/ДВП", "d": "M3 5h18v10H3ZM3 19h18M6 8h12M6 12h8"},
+      {"slug": "lumber-ldsp", "name": "ЛДСП", "d": "M2 5h16v12H2ZM18 8h4v12H6v-3M6 9q2 4 5 0t5 0"},
+      {"slug": "lumber-clapboard", "name": "Вагонка", "d": "M3 4h7l2 2 2-2h7v16h-7l-2-2-2 2H3ZM10 4v16m4-16v16"},
+      {"slug": "lumber-imitation-timber", "name": "Имитация бруса", "d": "M3 5h18v6H3Zm0 8h18v6H3ZM6 8h8M10 16h8"},
+      {"slug": "lumber-decking", "name": "Террасная доска", "d": "M2 18 8 5h4L7 18Zm7 0 5-13h3l-3 13Zm8 0 2-13h2l1 13Z"},
+      {"slug": "lumber-blockhouse", "name": "Блок-хаус", "d": "M3 19v-4a5 5 0 0 1 10 0v4Zm10-4a4.5 5 0 0 1 9 0v4h-9M3 15l5-10 3-1h6l5 11"}
+    ]
+  },
+  {
+    "slug": "metalworks-welding-materials", "name": "Металлоконструкции и сварка (материалы)", "d": "M4 3h16v4h-6v10h6v4H4v-4h6V7H4ZM19 10v4m-2-2h4",
+    "children": [
+      {"slug": "metalworks-profile-pipes", "name": "Профильные трубы", "d": "M3 12 13 3h8v9L12 21H3ZM3 12h9l9-9M12 12v9M6 15h3v3H6Z"},
+      {"slug": "metalworks-rebar", "name": "Арматура", "d": "M2 17 17 2m-10 20L22 7M6 13l5 5m-1-9 5 5m-1-9 5 5M3 16l5 5"},
+      {"slug": "metalworks-sheet", "name": "Металлический лист", "d": "M3 18 9 4h12l-6 14ZM3 21h13l6-14"},
+      {"slug": "metalworks-angles-channels", "name": "Уголок/швеллер", "d": "M4 3h5v12h12v5H4ZM9 15l6-6h6M9 3l6 6"},
+      {"slug": "metalworks-welded-mesh", "name": "Сетка сварная", "d": "M3 3v18m6-18v18m6-18v18m6-18v18M2 6h20M2 12h20M2 18h20"},
+      {"slug": "metalworks-welding-hardware", "name": "Метизы для сварки", "d": "M3 4h5v12h13v5H3ZM8 11l5 5M13 8l5-5M15 11h5M11 6V2"},
+      {"slug": "metalworks-electrodes", "name": "Электроды", "d": "M3 19 16 3l2 2L5 21ZM11 19l8-10 2 2-8 10ZM3 6h4M5 4v4"},
+      {"slug": "metalworks-wire", "name": "Проволока сварочная", "d": "M5 4v16M18 4v16M5 6h13M5 18h13M8 6v12m3-12v12m3-12v12M18 15q4 0 4 5"},
+      {"slug": "metalworks-forged", "name": "Кованые элементы", "d": "M12 22V2l-3 4h6l-3-4M12 16Q1 16 3 10q2-4 5 0M12 16q11 0 9-6-2-4-5 0"},
+      {"slug": "metalworks-rolling", "name": "Металлопрокат", "d": "M2 8h20v3H2Zm4 3v7h12v-7M2 18h20v3H2ZM7 5h10"},
+      {"slug": "metalworks-iron-pipes", "name": "Железные трубы", "d": "M2 15a5 6 0 1 0 10 0a5 6 0 1 0 -10 0ZM5 15a2 3 0 1 0 4 0a2 3 0 1 0 -4 0ZM4 10l10-7q7-2 8 6l-11 10"}
+    ]
+  },
+  {
+    "slug": "fasteners-hardware", "name": "Крепеж и метизы", "d": "M8 3h8l6 9-6 9H8l-6-9ZM8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z",
+    "children": [
+      {"slug": "fasteners-screws", "name": "Саморезы", "d": "M6 3h12v3l-4 3v9l-2 4-2-4V9L6 6ZM8 12l8-2m-8 6 8-2m-6 5 4-1"},
+      {"slug": "fasteners-wood-screws", "name": "Шурупы", "d": "M5 6q7-7 14 0v2H5ZM10 8v10l2 3 2-3V8M9 14l6-2m-6 5 6-2"},
+      {"slug": "fasteners-nails", "name": "Гвозди", "d": "M3 5h9M6 5v13l2 3 1-3V5M14 8h7m-5 0v10l2 3 1-3V8"},
+      {"slug": "fasteners-anchors", "name": "Анкеры", "d": "M4 4h16M9 4v14l-3 3m9-17v14l3 3M6 8h12M6 11v7m12-7v7M12 13v5"},
+      {"slug": "fasteners-dowels", "name": "Дюбели", "d": "M6 3h12M8 3l1 16 3 2 3-2 1-16M12 8v13M6 8h2m8 0h2M7 13h2m6 0h2"},
+      {"slug": "fasteners-bolts", "name": "Болты", "d": "M5 3h14v5H5ZM9 8v13h6V8M9 14l6-2m-6 5 6-2m-6 5 6-2"},
+      {"slug": "fasteners-nuts", "name": "Гайки", "d": "M3 8l9-5 9 5v8l-9 5-9-5ZM3 8l9 5 9-5m-9 5v8M9 8a3 1.5 0 1 0 6 0a3 1.5 0 1 0 -6 0Z"},
+      {"slug": "fasteners-washers", "name": "Шайбы", "d": "M2 11a10 6 0 1 0 20 0a10 6 0 1 0 -20 0ZM7 11a5 2.5 0 1 0 10 0a5 2.5 0 1 0 -10 0ZM2 11v3a10 6 0 0 0 20 0v-3"},
+      {"slug": "fasteners-rivets", "name": "Заклепки", "d": "M12 2v7M5 12q0-4 7-4t7 4H5ZM9 12v8h6v-8M12 15v6"},
+      {"slug": "fasteners-clamps", "name": "Хомуты", "d": "M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM5 10V5h5v3m4 0V5h5v5M3 3h18M8 16l5-7m-2 10 5-7"},
+      {"slug": "fasteners-tapes", "name": "Скотчи изоленты", "d": "M3 11a6 8 0 1 0 12 0a6 8 0 1 0 -12 0ZM6 11a3 4 0 1 0 6 0a3 4 0 1 0 -6 0ZM9 3h6a6 8 0 0 1 0 16H9M15 14h7v7h-7"},
+      {"slug": "fasteners-hardware-items", "name": "Скобяные изделия", "d": "M4 19V8a8 6 0 0 1 16 0v11h-4V8a4 3 0 0 0-8 0v11ZM2 16h8m4 0h8"},
+      {"slug": "fasteners-perforated", "name": "Перфорированный крепёж", "d": "M3 3h7v11h11v7H3ZM5.5 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0ZM5.5 17.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0ZM15 17.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z"}
+    ]
+  },
+  {
+    "slug": "power-tools", "name": "Инструменты электро", "d": "M2 4h12v8H9l-1 6H4l1-6H2ZM14 6h4v4h-4m4-2h4M3 18h7v3H3ZM6 7H5m5 0H9",
+    "children": [
+      {"slug": "power-tools-drills-drivers", "name": "Дрели и шуруповерты", "d": "M3 4h9l4 2v4l-4 2H3ZM16 8h6M6 12l-2 8h5l1-8M6 8h4"},
+      {"slug": "power-tools-hammers", "name": "Перфораторы", "d": "M2 5h11v8H2ZM5 8v2M13 7h5v4h-5m5-2h4m-12 4v7H7v-7m7-2 2 7"},
+      {"slug": "power-tools-grinders", "name": "Болгарки (УШМ)", "d": "M3 9l9-3 3 7-10 3ZM14 7l4-1 2 5-5 2M13 16l9-4M8 8 6 3M16 16l2 4"},
+      {"slug": "power-tools-saws", "name": "Пилы", "d": "M2 18h20M4 18a8 8 0 0 1 16 0M8 18a4 4 0 0 1 8 0M5 13V5h8v5M3 5h2"},
+      {"slug": "power-tools-jigsaws", "name": "Лобзики", "d": "M2 19h20M6 19V8l4-4h7l2 9H9v6M10 8h5m1 5v9M9 15h4"},
+      {"slug": "power-tools-routers", "name": "Фрезеры", "d": "M9.5 3h5q1.5 0 1.5 1.5v10q0 1.5 -1.5 1.5h-5q-1.5 0 -1.5 -1.5v-10q0 -1.5 1.5 -1.5ZM5 7H2v5h3zm14 0h3v5h-3M5 10h3m8 0h3M6 16v4m12-4v4M3 20h18M11 16v6"},
+      {"slug": "power-tools-sanders", "name": "Шлифмашины", "d": "M3 14h18v4H3ZM6 14V9h10l2 5M8 9V5h6v4M3 21h18M18 12h4"},
+      {"slug": "power-tools-impact", "name": "Гайковерты", "d": "M2 5h11v7H2ZM13 7h4v3h-4m4-2h5M6 12v8h5v-4l-2-4M5 8h2M20 6v4"},
+      {"slug": "power-tools-multitools", "name": "Реноваторы", "d": "M2 10h14v6H2ZM16 11h4v4h-4m2 0v3M15 21l3-3 4 2M5 13h4"},
+      {"slug": "power-tools-compressors", "name": "Компрессоры", "d": "M6 10h12q4 0 4 4v0q0 4 -4 4h-12q-4 0 -4 -4v0q0 -4 4 -4ZM4.4 20a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM16.4 20a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0ZM6 10V5h7v5m-4-5V2m8 8V6h4v4"},
+      {"slug": "power-tools-electrical-measuring", "name": "Электроизмерительный инструмент", "d": "M7 2h10q2 0 2 2v16q0 2 -2 2h-10q-2 0 -2 -2v-16q0 -2 2 -2ZM9 5h6q1 0 1 1v3q0 1 -1 1h-6q-1 0 -1 -1v-3q0 -1 1 -1ZM10 15a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM8 19h1m6 0h1"},
+      {"slug": "power-tools-welding", "name": "Сварочное оборудование", "d": "M3.5 5h10q1.5 0 1.5 1.5v10q0 1.5 -1.5 1.5h-10q-1.5 0 -1.5 -1.5v-10q0 -1.5 1.5 -1.5ZM6 5V3h6v2M10 8l-4 4h5l-3 3M15 15q5 0 5 5M17 7l2 2m-1-6 2 2m0 6h2"},
+      {"slug": "power-tools-concrete-mixers", "name": "Бетономешалки", "d": "M4 7l5-4 8 7-6 6-5-2ZM12 16v4M3 20h16l-3-8m1-4 3-3m-6 10 6-5M3 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z"}
+    ]
+  },
+  {
+    "slug": "hand-tools", "name": "Инструменты ручные", "d": "M3 20 14 9a6 6 0 0 1 7-7l-4 4 2 3 3-2a6 6 0 0 1-7 5L6 22ZM4 3l6 5-2 2-5-4ZM14 16l5 5 2-2-5-5",
+    "children": [
+      {"slug": "hand-tools-hammers", "name": "Молотки", "d": "M3 20 13 10l3 3-10 9ZM8 7l5-5q6 1 8 8l-4-2-3 3Z"},
+      {"slug": "hand-tools-screwdrivers", "name": "Отвертки", "d": "M3 17l7-7 4 4-7 7q-4 2-4-4ZM12 12l8-8m-2 0 3-2-1 3m-15 14 5-5"},
+      {"slug": "hand-tools-pliers", "name": "Плоскогубцы", "d": "M10 10a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM10 9Q6 6 9 2l3 5 3-5q3 4-1 7M10 11Q5 13 4 21M14 11q5 2 6 10"},
+      {"slug": "hand-tools-wrenches", "name": "Ключи", "d": "M4 17 13 8a6 6 0 0 1 8-6l-4 4 1 2 4-1a6 6 0 0 1-7 5l-9 10a3 3 0 0 1-2-5ZM5.7 18a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "hand-tools-knives", "name": "Ножи и ножницы", "d": "M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM15 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM8 15 19 3M16 15 5 3M11.7 11a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "hand-tools-chisels", "name": "Стамески", "d": "M5 3h14l-5 8h-4ZM10 11v4h4v-4M9 15v6h6v-6M7 6h10"},
+      {"slug": "hand-tools-measuring", "name": "Рулетки и уровни", "d": "M6 4h5q4 0 4 4v6q0 4 -4 4h-5q-4 0 -4 -4v-6q0 -4 4 -4ZM5.5 11a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM15 12h6v8M15 17h6m-3-5v2"},
+      {"slug": "hand-tools-clamps", "name": "Струбцины", "d": "M17 3H6q-3 0-3 3v10q0 3 3 3h11v-4H8V7h9ZM15 10h7m-4-3v15m-3 0h6"},
+      {"slug": "hand-tools-hand-saws", "name": "Пилы ручные", "d": "M2 17 15 4l6 6-5 5-2-2-3 4-2-1-3 4ZM12 7l6 6m-2-5 1 1"},
+      {"slug": "hand-tools-trowels", "name": "Кельмы/мастерки", "d": "M3 19 9 6l9 9ZM10 13l3-4 2-1M13 7l5-5 4 4-5 5Z"},
+      {"slug": "hand-tools-sets", "name": "Набор ручных инструментов", "d": "M3.5 7h17q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM8 7V3h8v4M6 11v6m-1-5h3m3-1v6m5-6v6m-2-6 2 2 2-2"},
+      {"slug": "hand-tools-electrical", "name": "Электромонтажный инструмент", "d": "M3 6l5 5-5 9m18 0-6-9 5-5M8 11h7M8 4l4 4 4-4M12 8v3m-5 5 3 2m4 0 3-2"},
+      {"slug": "hand-tools-measuring-tools", "name": "Ручной измерительный инструмент", "d": "M3 3h5v13h13v5H3ZM5 7h3M5 11h3m4 5v2m4-2v2"},
+      {"slug": "hand-tools-storage", "name": "Система хранения инструмента", "d": "M3.5 7h17q1.5 0 1.5 1.5v10q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-10q0 -1.5 1.5 -1.5ZM8 7V4h8v3M2 13h20m-15-2v4m10-4v4"},
+      {"slug": "hand-tools-axes", "name": "Топоры", "d": "M5 20 15 3l3 2L8 22ZM12 7l-5-3-4 7 7 1M17 7l4 2 1-3-4-2"},
+      {"slug": "hand-tools-roofing", "name": "Инструмент для кровли", "d": "M4 4h16v5H4ZM8 9l4 4 4-4M12 13l-5 8m5-8 5 8M7 6h10"}
+    ]
+  },
+  {
+    "slug": "consumables-accessories", "name": "Расходники и оснастка", "d": "M2 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM7 11a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM16 21l4-10 2 1-2 10ZM10 3v2M2 11h2",
+    "children": [
+      {"slug": "consumables-cutting-discs", "name": "Диски отрезные", "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM5 5l5 4m9-4-5 4m0 6 5 4m-9-4-5 4"},
+      {"slug": "consumables-drill-bits", "name": "Сверла", "d": "M4 18 17 5l5-3-3 5L6 20l-3 1ZM8 14l4 1m0-5 4 1m0-5 3 1"},
+      {"slug": "consumables-hammer-bits", "name": "Буры", "d": "M9 5l3-3 3 3v12H9ZM9 9l6-3m-6 7 6-3M10 17v5m4-5v5M7 4h10"},
+      {"slug": "consumables-attachments", "name": "Насадки", "d": "M4 3h5q1 0 1 1v8q0 1 -1 1h-5q-1 0 -1 -1v-8q0 -1 1 -1ZM15 3h5q1 0 1 1v8q0 1 -1 1h-5q-1 0 -1 -1v-8q0 -1 1 -1ZM5 13v8h3v-8m8 0v8h3v-8M3 7h7m4 0h7"},
+      {"slug": "consumables-sanding-belts", "name": "Шлифленты", "d": "M3 7a9 4 0 1 0 18 0a9 4 0 1 0 -18 0ZM7 7a5 1.5 0 1 0 10 0a5 1.5 0 1 0 -10 0ZM3 7v10a9 4 0 0 0 18 0V7M6 17l3-4m2 5 3-4m2 3 2-3"},
+      {"slug": "consumables-sanding-discs", "name": "Круги шлифовальные", "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM8 3v4m8-4-1 3m6 2h-4m4 8-3-1m-2 6v-4m-8 4 1-3m-6-2h4m-4-8 3 1"},
+      {"slug": "consumables-bits", "name": "Биты", "d": "M3 21V10l2-2V3h3v5l2 2v11Zm11 0V10l3-7h1l3 7v11ZM3 13h7m4 0h7"},
+      {"slug": "consumables-abrasives", "name": "Абразивы", "d": "M3 7l6-4 12 3v14H3ZM3 7h14v13M17 7l4-1M6.7 11a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM11.7 11a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM6.7 16a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM11.7 16a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "consumables-hole-saws", "name": "Коронки", "d": "M4 6h3V3h3v3h4V3h3v3h3v10H4ZM9 16v5h6v-5M8 10v2m8-2v2"},
+      {"slug": "consumables-blades", "name": "Пилки/полотна", "d": "M2 9h5l2-3h13v9l-3-2-3 3-3-3-3 3-3-3H2ZM17.7 9a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"}
+    ]
+  },
+  {
+    "slug": "plumbing-water-supply", "name": "Сантехника и водоснабжение", "d": "M2 8h8V5H7m3 0h6m-3 0v3h2q6 0 6 7h-5q0-3-3-3H2ZM4 6v8M18 17q-4 5 0 5t0-5",
+    "children": [
+      {"slug": "plumbing-pipes", "name": "Трубы", "d": "M3 17 14 6q3-3 6 0t0 6L9 21M3 17q-2 4 3 5 6 0 3-5t-6 0ZM11 9l6 6"},
+      {"slug": "plumbing-fittings", "name": "Фитинги", "d": "M2 6h20v6h-7v8H9v-8H2ZM5 6v6m14-6v6M9 17h6"},
+      {"slug": "plumbing-faucets", "name": "Смесители", "d": "M2 21h20M5 21V9a7 7 0 0 1 14 0v2h-4V9a3 3 0 0 0-6 0v12M2 15h10M17 14v2"},
+      {"slug": "plumbing-traps", "name": "Сифоны", "d": "M3 4h6v10a3 3 0 0 0 6 0V9h7v5h-3a7 7 0 0 1-14 0V8H3ZM3 8h6"},
+      {"slug": "plumbing-toilets", "name": "Унитазы и инсталляции", "d": "M4.5 2h7q1.5 0 1.5 1.5v16q0 1.5 -1.5 1.5h-7q-1.5 0 -1.5 -1.5v-16q0 -1.5 1.5 -1.5ZM6 6h4M7 13h15q-1 7-9 7H7ZM13 10h7"},
+      {"slug": "plumbing-baths-showers", "name": "Ванны и душевые", "d": "M2 11h20l-2 7H4ZM6 18l-1 3m13-3 1 3M5 11V5q3-5 6 0m-2 1h4"},
+      {"slug": "plumbing-pumps", "name": "Насосы", "d": "M4 13a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM8 13a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM11 6V3h9v4h-5M18 13h4M4 21h15"},
+      {"slug": "plumbing-filters", "name": "Фильтры воды", "d": "M3 4h18v4H3ZM6 8v9l3 4h6l3-4V8M10 11v6m4-6v6"},
+      {"slug": "plumbing-water-heaters", "name": "Водонагреватели", "d": "M9 2h6q4 0 4 4v9q0 4 -4 4h-6q-4 0 -4 -4v-9q0 -4 4 -4ZM10 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM9 19v3m6-3v3M9 15h6"},
+      {"slug": "plumbing-valves", "name": "Арматура и запорные клапаны", "d": "M2 10l10 6 10-6v10l-10-6-10 6ZM12 14V7M6 7h12M9 4h6"},
+      {"slug": "plumbing-washbasins", "name": "Умывальники", "d": "M2 11h20q-2 7-10 7T2 11ZM12 11V5h5v3M9 18v3h6v-3"},
+      {"slug": "plumbing-toilets-standalone", "name": "Унитазы", "d": "M3 3h5v9H3ZM5 12h16q0 5-6 6v3H6l2-5ZM10 9h9"}
+    ]
+  },
+  {
+    "slug": "sewer-septic", "name": "Канализация и септики", "d": "M3 3h7v8h11v7H8a5 5 0 0 1-5-5ZM2 6h9m7 4v9M3 21q2-2 5 0t5 0",
+    "children": [
+      {"slug": "sewer-pipes", "name": "Трубы канализационные", "d": "M2 6h7v2h13v8H9v2H2ZM6 6v12M9 8v8m9-8v8"},
+      {"slug": "sewer-fittings", "name": "Фитинги и отводы", "d": "M3 4h8v7q0 2 2 2h7v8h-7Q3 21 3 11ZM2 7h10m5 5v10"},
+      {"slug": "sewer-septics", "name": "Септики", "d": "M6 7h12q3 0 3 3v7q0 3 -3 3h-12q-3 0 -3 -3v-7q0 -3 3 -3ZM8 7V4h8v3M3 12h18M10 12v8m5-8v5M1 9h2m18 0h2"},
+      {"slug": "sewer-treatment", "name": "ЛОС", "d": "M4.5 6h15q1.5 0 1.5 1.5v12q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-12q0 -1.5 1.5 -1.5ZM2 6h20M6 6V3h5v3M9 10v11M14 6v11M16.7 11a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM16.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "sewer-drainage", "name": "Дренажные системы", "d": "M2 13h20v7H2ZM4 5l4 4 4-4 4 4 4-4M6 16v1m6-1v1m6-1v1"},
+      {"slug": "sewer-wells", "name": "Ревизии и колодцы", "d": "M6 3h12v18H6ZM4 3h16M10 7v11m4-11v11m-4-8h4m-4 4h4"},
+      {"slug": "sewer-manhole-covers", "name": "Люки", "d": "M2 11a10 7 0 1 0 20 0a10 7 0 1 0 -20 0ZM2 11v3a10 7 0 0 0 20 0v-3M5 10l5-4m-2 8 8-7m-2 8 5-4"},
+      {"slug": "sewer-aerators", "name": "Аэраторы", "d": "M3 17h18v4H3ZM7 17v-3m10 3v-3M6 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM13.6 11a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0ZM14 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z"},
+      {"slug": "sewer-grease-traps", "name": "Жироуловители", "d": "M3 7h18v13H3ZM3 12q2-2 5 0t5 0 5 0h3M9 7v9m6 4v-5M1 9h2m18 0h2"},
+      {"slug": "sewer-check-valves", "name": "Обратные клапаны", "d": "M2 9h4l3-3h6l3 3h4v8h-4l-3 3H9l-3-3H2ZM9 6l5 10M9 3h6"},
+      {"slug": "sewer-concrete-rings", "name": "Бетонные кольца", "d": "M3 7a9 4 0 1 0 18 0a9 4 0 1 0 -18 0ZM7 7a5 1.5 0 1 0 10 0a5 1.5 0 1 0 -10 0ZM3 7v10a9 4 0 0 0 18 0V7"}
+    ]
+  },
+  {
+    "slug": "heating-boilers", "name": "Отопление и котельное", "d": "M5 5q-4 5 0 13 4 8 12 1 6-6-1-13 0 5-3 5 1-6-4-9 0 6-4 9ZM10 20q-3-3 2-6 4 4 1 7",
+    "children": [
+      {"slug": "heating-boilers-devices", "name": "Котлы", "d": "M7 3h10q2 0 2 2v13q0 2 -2 2h-10q-2 0 -2 -2v-13q0 -2 2 -2ZM5 8h14M9 20v2m6-2v2M12 10q-6 7 0 7t0-7"},
+      {"slug": "heating-radiators", "name": "Радиаторы", "d": "M4.5 6h2q1.5 0 1.5 1.5v10q0 1.5 -1.5 1.5h-2q-1.5 0 -1.5 -1.5v-10q0 -1.5 1.5 -1.5ZM11.5 6h1q1.5 0 1.5 1.5v10q0 1.5 -1.5 1.5h-1q-1.5 0 -1.5 -1.5v-10q0 -1.5 1.5 -1.5ZM17.5 6h2q1.5 0 1.5 1.5v10q0 1.5 -1.5 1.5h-2q-1.5 0 -1.5 -1.5v-10q0 -1.5 1.5 -1.5ZM1 9h2m5 0h2m4 0h2m5 0h2M5 3v1m7-1v1m7-1v1"},
+      {"slug": "heating-floor", "name": "Теплый пол", "d": "M2 15h18a2 2 0 0 1 0 4H4M6 11q3-3 0-5V3m6 8q3-3 0-5V3m6 8q3-3 0-5V3"},
+      {"slug": "heating-manifolds", "name": "Коллекторы", "d": "M3.5 8h17q1.5 0 1.5 1.5v4q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-4q0 -1.5 1.5 -1.5ZM6 8V4m6 4V4m6 4V4M6 15v5m6-5v5m6-5v5M4 4h4m2 0h4m2 0h4"},
+      {"slug": "heating-pumps", "name": "Насосы циркуляционные", "d": "M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM2 9h4v6H2Zm16 0h4v6h-4M9 12a3 3 0 1 1 3 3m-3-6v3h3"},
+      {"slug": "heating-pipes", "name": "Трубы", "d": "M2 7h18a2 2 0 0 1 0 4H4a2 2 0 0 0 0 4h16a2 2 0 0 1 0 4H2M8 3v1m8-1v1"},
+      {"slug": "heating-fittings", "name": "Фитинги", "d": "M3 7h5v10H3Zm13 0h5v10h-5M8 9h8m-8 6h8M10 6h4v12h-4Z"},
+      {"slug": "heating-chimneys", "name": "Дымоходы", "d": "M2 21l10-9 10 9M5 17V6h6v7M3 6h10M7 3q3-2 6 0m3 3q4 1 4-3"},
+      {"slug": "heating-valves", "name": "Запорная арматура", "d": "M2 11h6v8H2Zm14 0h6v8h-6M8 13h8m-8 4h8M12 13V6H5V3h14v3h-7"},
+      {"slug": "heating-automation", "name": "Термостаты и автоматика", "d": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM12 12l3-3M12 3v2m7 7h2M3 12h2M12 19v2"}
+    ]
+  },
+  {
+    "slug": "ventilation-ac", "name": "Вентиляция и кондиционирование", "d": "M4 3h16q2 0 2 2v6q0 2 -2 2h-16q-2 0 -2 -2v-6q0 -2 2 -2ZM2 9h20M6 6h3M7 16l-2 4m7-4v5m5-5 2 4",
+    "children": [
+      {"slug": "ventilation-ducts", "name": "Воздуховоды", "d": "M3 9h8V4h10v9h-5v7H3ZM7 9v11m4-12h10M3 13h4m-4 3h4"},
+      {"slug": "ventilation-grilles", "name": "Решетки и диффузоры", "d": "M3.5 4h17q1.5 0 1.5 1.5v13q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-13q0 -1.5 1.5 -1.5ZM5 8h14M5 12h14M5 16h14"},
+      {"slug": "ventilation-fans", "name": "Вентиляторы", "d": "M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM10 11Q2 14 3 9q2-6 8 1M12 10q-3-9 3-8 6 2-1 9M14 12q9-3 8 3-2 6-9-1M12 14q3 9-3 8-6-2 1-9"},
+      {"slug": "ventilation-filters", "name": "Фильтры", "d": "M4.5 3h15q1.5 0 1.5 1.5v15q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-15q0 -1.5 1.5 -1.5ZM6 16 9 8l3 8 3-8 3 8M6 6h12"},
+      {"slug": "ventilation-splits", "name": "Сплит-системы", "d": "M3.5 3h17q1.5 0 1.5 1.5v4q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-4q0 -1.5 1.5 -1.5ZM4 7h16M12.5 13h8q1.5 0 1.5 1.5v5q0 1.5 -1.5 1.5h-8q-1.5 0 -1.5 -1.5v-5q0 -1.5 1.5 -1.5ZM13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM4 10v7h7"},
+      {"slug": "ventilation-multisplit", "name": "Мультисплит", "d": "M3.5 3h11q1.5 0 1.5 1.5v2q0 1.5 -1.5 1.5h-11q-1.5 0 -1.5 -1.5v-2q0 -1.5 1.5 -1.5ZM3.5 11h11q1.5 0 1.5 1.5v2q0 1.5 -1.5 1.5h-11q-1.5 0 -1.5 -1.5v-2q0 -1.5 1.5 -1.5ZM3 19h12q1 0 1 1v1q0 1 -1 1h-12q-1 0 -1 -1v-1q0 -1 1 -1ZM16 5h4v15h-4m0-7h4"},
+      {"slug": "ventilation-mobile-ac", "name": "Кондиционеры мобильные", "d": "M9 2h6q3 0 3 3v12q0 3 -3 3h-6q-3 0 -3 -3v-12q0 -3 3 -3ZM9 6h6M9 9h6M9 20v2m6-2v2M11.7 16a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "ventilation-humidifiers", "name": "Увлажнители/осушители", "d": "M6 10h12l3 6q1 5-4 5H7q-5 0-4-5ZM12 7q3-2 0-5M7 7V5m10 2V5M9 16h6"},
+      {"slug": "ventilation-recuperators", "name": "Рекуператоры", "d": "M2 6h7l6 12h7m-3-3 3 3-3 3M22 6h-7L9 18H2m3-3-3 3 3 3M8.5 3h7q1.5 0 1.5 1.5v15q0 1.5 -1.5 1.5h-7q-1.5 0 -1.5 -1.5v-15q0 -1.5 1.5 -1.5Z"},
+      {"slug": "ventilation-mounts-lines", "name": "Кронштейны и трассы", "d": "M3 3h4v13h14v4H3ZM7 6l10 10M12 3h9v6h-3V6h-6Z"},
+      {"slug": "ventilation-home-ac", "name": "Кондиционеры для дома", "d": "M2 11 12 3l10 8M5 10v11h14V10M9 11h6q1 0 1 1v2q0 1 -1 1h-6q-1 0 -1 -1v-2q0 -1 1 -1ZM10 18v1m4-1v1"}
+    ]
+  },
+  {
+    "slug": "electrical-lighting", "name": "Электрика и освещение", "d": "M9 17q0-2-2-4A7 7 0 1 1 17 13q-2 2-2 4ZM10 21h4M13 6l-3 4h4l-2 4",
+    "children": [
+      {"slug": "electrical-cable", "name": "Кабель", "d": "M3 19v-6q0-5 5-5h3v8q0 4 4 4t4-4V9M16 9h6V5h-6ZM17 5V2m4 3V2M3 16h5"},
+      {"slug": "electrical-lamps", "name": "Лампы", "d": "M9 17Q2 8 6 5a8 8 0 0 1 12 0q4 4-3 12ZM9 20h6m-4 2h2M9 9l3 3 3-3m-3 3v5"},
+      {"slug": "electrical-lighting-fixtures", "name": "Светильники", "d": "M12 2v6M4 15l4-7h8l4 7ZM9 15a3 3 0 0 0 6 0M5 18l-2 2m16-2 2 2"},
+      {"slug": "electrical-outlets", "name": "Розетки", "d": "M7 3h10q4 0 4 4v10q0 4 -4 4h-10q-4 0 -4 -4v-10q0 -4 4 -4ZM6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0ZM9.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM13.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "electrical-switches", "name": "Выключатели", "d": "M4.5 3h15q1.5 0 1.5 1.5v15q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-15q0 -1.5 1.5 -1.5ZM8 6h8q1 0 1 1v10q0 1 -1 1h-8q-1 0 -1 -1v-10q0 -1 1 -1ZM7 11h10m-5-3v1"},
+      {"slug": "electrical-panels-breakers", "name": "Щиты и автоматы", "d": "M4.5 2h15q1.5 0 1.5 1.5v17q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-17q0 -1.5 1.5 -1.5ZM3 8h18M7 12v6m5-6v6m5-6v6M6 14h2m3 2h2m3-2h2M7 5h3"},
+      {"slug": "electrical-rcd", "name": "УЗО/дифавтоматы", "d": "M6.5 2h11q1.5 0 1.5 1.5v17q0 1.5 -1.5 1.5h-11q-1.5 0 -1.5 -1.5v-17q0 -1.5 1.5 -1.5ZM8 6h8M5 14h14M9 13V9h6v4M8.7 18a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM14.7 18a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "electrical-conduits", "name": "Гофра и кабель-каналы", "d": "M2 9h20M2 15h20M5 7v10M9 7v10m4-10v10m4-10v10m4-10v10"},
+      {"slug": "electrical-sensors", "name": "Датчики", "d": "M8 3h8v9l-4 3-4-3ZM7 17q5 5 10 0M3 19q9 7 18 0M11.7 10a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "electrical-meters", "name": "Счетчики", "d": "M5.5 2h13q1.5 0 1.5 1.5v17q0 1.5 -1.5 1.5h-13q-1.5 0 -1.5 -1.5v-17q0 -1.5 1.5 -1.5ZM8 13a4 4 0 1 1 8 0ZM12 12l2-3M8 17h8"},
+      {"slug": "electrical-accessories", "name": "Аксессуары", "d": "M7 3v5m10-5v5M5 8h14v3a7 7 0 0 1-14 0ZM12 18v4M9 12h6"},
+      {"slug": "electrical-extensions", "name": "Сетевые удлинители", "d": "M5 8h11q3 0 3 3v3q0 3 -3 3h-11q-3 0 -3 -3v-3q0 -3 3 -3ZM5 12.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM12 12.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM19 12h2q1 0 1-2V4"}
+    ]
+  },
+  {
+    "slug": "low-voltage-smart-home", "name": "Слаботочка и умный дом", "d": "M2 11 12 3l10 8M5 10v11h14V10M8 13q4-4 8 0m-6 3q2-2 4 0M11.7 18.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z",
+    "children": [
+      {"slug": "smart-home-routers", "name": "Интернет и роутеры", "d": "M3.5 13h17q1.5 0 1.5 1.5v4q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-4q0 -1.5 1.5 -1.5ZM5 13V6m14 7V6M8 6q4-4 8 0m-6 3q2-2 4 0M5.7 16.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM9.7 16.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "smart-home-structured-cabling", "name": "СКС и патч-панели", "d": "M3.5 6h17q1.5 0 1.5 1.5v9q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-9q0 -1.5 1.5 -1.5ZM5 10h3v4H5Zm5 0h4v4h-4Zm6 0h3v4h-3Z"},
+      {"slug": "smart-home-intercoms", "name": "Видеодомофоны", "d": "M6.5 2h11q1.5 0 1.5 1.5v17q0 1.5 -1.5 1.5h-11q-1.5 0 -1.5 -1.5v-17q0 -1.5 1.5 -1.5ZM9 8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM8 14h8M10 18h4"},
+      {"slug": "smart-home-alarm", "name": "Сигнализация", "d": "M5 17V12a7 7 0 0 1 14 0v5M3 17h18v4H3ZM12 2v1M3 4l2 2m16-2-2 2M11 9l-2 3"},
+      {"slug": "smart-home-cameras", "name": "Камеры", "d": "M2 11l3-8 16 5-3 8ZM15 15l-2 4H7m0-3v6M18 8l-3 7M4 5l15 5"},
+      {"slug": "smart-home-sensors", "name": "Датчики", "d": "M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM7 7q-5 5 0 10m10-10q5 5 0 10M5 4q-7 8 0 16M19 4q7 8 0 16"},
+      {"slug": "smart-home-controllers", "name": "Контроллеры", "d": "M6.5 5h11q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-11q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM10 9h4q1 0 1 1v4q0 1 -1 1h-4q-1 0 -1 -1v-4q0 -1 1 -1ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"},
+      {"slug": "smart-home-outlets", "name": "Умные розетки", "d": "M7 9h10q3 0 3 3v7q0 3 -3 3h-10q-3 0 -3 -3v-7q0 -3 3 -3ZM8 5q4-4 8 0m-6 2q2-2 4 0M8.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM14.7 15a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM10 19h4"},
+      {"slug": "smart-home-voice", "name": "Голосовые ассистенты", "d": "M5 6a7 3 0 1 0 14 0a7 3 0 1 0 -14 0ZM5 6v12a7 3 0 0 0 14 0V6M8 13v1m4-2v4m4-3v1"},
+      {"slug": "smart-home-lighting", "name": "Умный свет", "d": "M6 13q-3 5 3 5h6q6 0 3-5l-3-3H9ZM10 21h4M5 5q7-6 14 0m-10 2q3-3 6 0"}
+    ]
+  },
+  {
+    "slug": "windows-doors-hardware", "name": "Окна, двери, фурнитура", "d": "M3 21h18M5 21V3h14v18M5 3l10 3v16L5 21M11.7 14a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z",
+    "children": [
+      {"slug": "windows-pvc", "name": "Окна ПВХ", "d": "M4 3h16q1 0 1 1v16q0 1 -1 1h-16q-1 0 -1 -1v-16q0 -1 1 -1ZM12 3v18M12 11h9M9 11v3m6 0v2"},
+      {"slug": "windows-aluminum", "name": "Окна алюминий", "d": "M2 4h20v16H2ZM8 4v16m8-16v16M11 10l2-2M4 16l2-2M18 15l2-2"},
+      {"slug": "doors-entry", "name": "Двери входные", "d": "M3 21V3h18v18H3ZM6 21V6h12v15M15 13h1M11.7 9a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "doors-interior", "name": "Двери межкомнатные", "d": "M6 21V3h12v18ZM9 6h6v6H9Zm0 10h6M3 21h18"},
+      {"slug": "windows-hardware", "name": "Фурнитура оконная", "d": "M7 3h3q3 0 3 3v12q0 3 -3 3h-3q-3 0 -3 -3v-12q0 -3 3 -3ZM6.7 10a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0ZM10 10h10v3H9"},
+      {"slug": "doors-hardware", "name": "Фурнитура дверная", "d": "M3 6h8v12H3ZM11 6h10v12H11ZM9 5h4v14H9ZM5.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM16.2 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "windows-sills", "name": "Подоконники", "d": "M5 14V3h14v11M12 3v11M2 14h20v4H2ZM5 18v3m14-3v3"},
+      {"slug": "windows-slopes", "name": "Откосы", "d": "M3 3h18v18H3ZM7 7h10v10H7ZM3 3l4 4M3 21l4-4m10 0 4 4m-4-14 4-4"},
+      {"slug": "windows-seals", "name": "Уплотнители", "d": "M4 20V5h16v4H8v11ZM12 13q0 8 5 8t3-8h-8"},
+      {"slug": "doors-locks-handles", "name": "Замки и ручки", "d": "M5.5 9h13q1.5 0 1.5 1.5v9q0 1.5 -1.5 1.5h-13q-1.5 0 -1.5 -1.5v-9q0 -1.5 1.5 -1.5ZM8 9V6a4 4 0 0 1 8 0v3M12 15v3M10.8 14a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z"}
+    ]
+  },
+  {
+    "slug": "finishing-materials", "name": "Отделочные материалы", "d": "M4 3h11q2 0 2 2v3q0 2 -2 2h-11q-2 0 -2 -2v-3q0 -2 2 -2ZM17 6h4v7l-11 2v2M9 17h2q1 0 1 1v3q0 1 -1 1h-2q-1 0 -1 -1v-3q0 -1 1 -1Z",
+    "children": [
+      {"slug": "finishing-drywall", "name": "ГКЛ и профили", "d": "M3 4h13v16H3ZM16 7h5v14h-5m2-11h3m-3 7h3M6 7v8"},
+      {"slug": "finishing-paints", "name": "Краски", "d": "M4 7h16l-1 14H5ZM6 7a6 5 0 0 1 12 0M4 11h6v3q2 4 4 0v-3h6"},
+      {"slug": "finishing-wallpaper", "name": "Обои", "d": "M6 3h13v18H6a3 3 0 0 1 0-6h3V3M9 15v4H6M12 8l2-2 2 2-2 2Zm0 7 2-2 2 2-2 2Z"},
+      {"slug": "finishing-decor-plaster", "name": "Декоративные штукатурки", "d": "M2 12l9-5 11 5-9 5ZM2 12v4l11 5 9-5v-4M7 9l5-6 6 6"},
+      {"slug": "finishing-baseboards", "name": "Плинтусы", "d": "M4 4v13l5 3h12v-4h-9q-4 0-4-5V4ZM4 9h4"},
+      {"slug": "finishing-adhesives-primers", "name": "Клеи и грунты", "d": "M9 8h6l3 4v9H6v-9ZM8 8V5h8v3M12 5V2M9 14h6"},
+      {"slug": "finishing-wall-panels", "name": "Панели стеновые", "d": "M4.5 3h15q1.5 0 1.5 1.5v15q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-15q0 -1.5 1.5 -1.5ZM7 3v18m5-18v18m5-18v18M3 9h4m5 6h5"},
+      {"slug": "finishing-ceilings", "name": "Потолочные системы", "d": "M3 4h18v16H3ZM3 4l5 5h8l5-5M8 9 3 20m13-11 5 11M12 9v11m-6-6h12"},
+      {"slug": "finishing-profiles", "name": "Уголки и профили", "d": "M3 17 14 6h7v6L10 22v-6H3ZM3 16h7L21 6"},
+      {"slug": "finishing-sealants-foam", "name": "Герметики и пены", "d": "M3 17 14 6l4 4L7 21ZM16 8l5-5M7 14l6 6m-6-1-3 3M5 7h5M8 4v6"},
+      {"slug": "finishing-drywall-sheet", "name": "Гипсокартон", "d": "M5 2h14q1 0 1 1v18q0 1 -1 1h-14q-1 0 -1 -1v-18q0 -1 1 -1ZM8 2v20M5.7 6a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM5.7 18a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM13 8h3m-3 4h3"},
+      {"slug": "finishing-gypsum-products", "name": "Гипсовые изделия", "d": "M4 3h16v3H4ZM6 6q-1 4 3 4v8h6v-8q4 0 3-4M7 18h10v3H7ZM12 10v5"}
+    ]
+  },
+  {
+    "slug": "flooring", "name": "Полы и напольные покрытия", "d": "M3 5h18v14H3ZM3 10h18M3 15h18M10 5v5m5 0v5m-7 0v4",
+    "children": [
+      {"slug": "flooring-laminate", "name": "Ламинат", "d": "M2 17 12 5h10L12 17ZM7 17 17 5M2 20h10l10-12M7 11h5m2 2h2"},
+      {"slug": "flooring-parquet", "name": "Паркет", "d": "M3 8 12 2l9 6v6l-9 7-9-7ZM3 8l9 7 9-7M3 14l9-7 9 7"},
+      {"slug": "flooring-linoleum", "name": "Линолеум", "d": "M2 13a4 7 0 1 0 8 0a4 7 0 1 0 -8 0ZM4.5 13a1.5 3 0 1 0 3 0a1.5 3 0 1 0 -3 0ZM6 6h9q5 0 4 6M6 20h16l-5-6h-7"},
+      {"slug": "flooring-carpet", "name": "Ковролин", "d": "M2 7h20v12H2ZM2 10h20M5 4v3m4-3v3m4-3v3m4-3v3M6 13l3 3m6 0 3-3"},
+      {"slug": "flooring-vinyl", "name": "ПВХ плитка", "d": "M3 3h18v18H3ZM12 3v18M3 12h18M6 7l1-1m9 11 1-1"},
+      {"slug": "flooring-underlay", "name": "Подложки", "d": "M2 10 12 5l10 5-10 5ZM2 14l10 5 10-5M6 20l6 2 6-2"},
+      {"slug": "flooring-baseboards", "name": "Плинтусы", "d": "M3 6h18v5q-5 0-5 5v3H3ZM3 11h18M8 11v8M13 11v8"},
+      {"slug": "flooring-thresholds", "name": "Пороги", "d": "M2 17h20M2 14h6l2-4h4l2 4h6M5 17v3m14-3v3"},
+      {"slug": "flooring-finishes", "name": "Масла и лаки", "d": "M3 8h10v13H3ZM2 5h12v3H2ZM6 13h4M17 12q-5 8 1 8t-1-8"},
+      {"slug": "flooring-floor-heat", "name": "Теплый пол (покрытия)", "d": "M2 15l10-4 10 4-10 5ZM7 17l10-4M7 10q3-2 0-6m5 4q3-2 0-6m5 8q3-2 0-6"},
+      {"slug": "flooring-rugs", "name": "Ковры", "d": "M6 4h12q1 0 1 1v14q0 1 -1 1h-12q-1 0 -1 -1v-14q0 -1 1 -1ZM7 2v2m5-2v2m5-2v2M7 20v2m5-2v2m5-2v2M8 12l4-5 4 5-4 5Z"},
+      {"slug": "flooring-solid-wood", "name": "Массив", "d": "M2 6h20v12H2ZM3 10q4-3 8 0t10 0M3 14q4 3 8 0t10 0M12.6 12a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0Z"},
+      {"slug": "flooring-accessories", "name": "Аксессуары", "d": "M4 20 4 7h6v8h10v5ZM4 11h6M14 5v6M11 8h6"}
+    ]
+  },
+  {
+    "slug": "tile-stone", "name": "Плитка и камень", "d": "M12 2l10 10-10 10L2 12ZM7 7l10 10m0-10L7 17",
+    "children": [
+      {"slug": "tile-ceramic", "name": "Керамическая плитка", "d": "M4.5 3h15q1.5 0 1.5 1.5v15q0 1.5 -1.5 1.5h-15q-1.5 0 -1.5 -1.5v-15q0 -1.5 1.5 -1.5ZM7 10l4-4m-3 8 7-7m-3 7 2-2"},
+      {"slug": "tile-porcelain", "name": "Керамогранит", "d": "M3 5h18v12H3ZM3 20h18M7 5l5 6-2 6m2-6 6-3"},
+      {"slug": "tile-mosaic", "name": "Мозаика", "d": "M4 3h16q1 0 1 1v16q0 1 -1 1h-16q-1 0 -1 -1v-16q0 -1 1 -1ZM3 9h18M3 15h18M9 3v18m6-18v18M3 3l6 6m6 6 6 6"},
+      {"slug": "tile-natural-stone", "name": "Натуральный камень", "d": "M2 17l4-9 9-5 7 7-2 8-9 3ZM6 8l5 5 4-10m-4 10v8m0-8 11-3"},
+      {"slug": "tile-grout", "name": "Затирки", "d": "M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z"},
+      {"slug": "tile-adhesive", "name": "Клей плиточный", "d": "M3 20h18M4 16l4-5 5 2 3-7 4 9M4 6l4-3 4 3-4 3Z"},
+      {"slug": "tile-profiles", "name": "Профили/уголки", "d": "M4 3h5v12h12v5H4ZM9 8q7 0 7 7M6.2 11a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM12.7 17.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "tile-tools", "name": "Инструменты плиточника", "d": "M2 20h20M5 20V5h14v15M12 5v15M7 12h10M9 10l8-7"},
+      {"slug": "tile-decor", "name": "Декоры", "d": "M12 2q7 5 0 10-7-5 0-10ZM12 12q5-7 10 0-5 7-10 0ZM12 12q7 5 0 10-7-5 0-10ZM12 12q-5 7-10 0 5-7 10 0Z"},
+      {"slug": "tile-leveling", "name": "Система выравнивания", "d": "M2 13h8v6H2Zm12 0h8v6h-8M10 19h4M12 19V8M5 12l14-7v7H5"}
+    ]
+  },
+  {
+    "slug": "furniture-kitchen-hardware", "name": "Мебель, кухонные комплектующие, фурнитура", "d": "M5 10V7q0-3 3-3h8q3 0 3 3v3M3 11q4-1 4 3h10q0-4 4-3v8H3ZM6 19v2m12-2v2M12 5v8",
+    "children": [
+      {"slug": "furniture-hinges", "name": "Петли", "d": "M3 5l7 2v11l-7 2Zm18 0-7 2v11l7 2ZM10 4h4v17h-4ZM5.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM17.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "furniture-slides", "name": "Направляющие", "d": "M3 5h16q1 0 1 1v3q0 1 -1 1h-16q-1 0 -1 -1v-3q0 -1 1 -1ZM6 13h15q1 0 1 1v3q0 1 -1 1h-15q-1 0 -1 -1v-3q0 -1 1 -1ZM5.7 7.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM15.7 7.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM8.7 15.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM17.7 15.5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "furniture-handles", "name": "Ручки", "d": "M4 17v-6q0-3 3-3h10q3 0 3 3v6h-3v-5H7v5ZM2 17h7m6 0h7"},
+      {"slug": "furniture-lifts", "name": "Подъемные механизмы", "d": "M4 21V4l16 5M4 20 18 8M8 14l6-5 2 2-6 5ZM4 20h16"},
+      {"slug": "furniture-edge", "name": "Кромка", "d": "M2 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM6 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM9 19h13v-5h-6M19 14V6"},
+      {"slug": "furniture-countertops", "name": "Столешницы", "d": "M2 6h20v8H9v5H2ZM2 10h20m-13 4H2M13 7v3"},
+      {"slug": "furniture-sinks-faucets", "name": "Мойки и смесители", "d": "M3 12h18v8H3ZM6 12v4h12v-4M9 12V6a3 3 0 0 1 6 0v2m-2 0h4"},
+      {"slug": "furniture-organizers", "name": "Сушки/органайзеры", "d": "M3 12h18v7H3ZM6 12V6m4 6V4m4 8V4m4 8V6M6 16h12"},
+      {"slug": "furniture-legs", "name": "Ножки/опоры", "d": "M5 3h14v4H5ZM8 7h8l-2 11h-4ZM12 18v3m-4 0h8"},
+      {"slug": "furniture-fasteners", "name": "Крепеж для мебели", "d": "M2 13a6 6 0 1 0 12 0a6 6 0 1 0 -12 0ZM5 13h6m-3-3v6m6-3h7M18 9v8M21 10v6"},
+      {"slug": "furniture-bedroom", "name": "Спальная мебель", "d": "M3 18V6h18v12M2 13h20v5H2ZM6 13V9h5v4m2 0V9h5v4M4 18v3m16-3v3"},
+      {"slug": "furniture-kitchen", "name": "Кухонная мебель", "d": "M4 3h16q1 0 1 1v5q0 1 -1 1h-16q-1 0 -1 -1v-5q0 -1 1 -1ZM12 3v7M2 14h20M4 14v7h16v-7M9 14v7m3-4h5"},
+      {"slug": "furniture-sofas-armchairs", "name": "Диваны и кресла", "d": "M7 14V8q0-4 5-4t5 4v6M3 20V11q4-1 4 4h10q0-5 4-4v9ZM6 20v2m12-2v2"},
+      {"slug": "furniture-office", "name": "Офисная мебель", "d": "M10 2h4q3 0 3 3v3q0 3 -3 3h-4q-3 0 -3 -3v-3q0 -3 3 -3ZM6.5 13h11q1.5 0 1.5 1.5v1q0 1.5 -1.5 1.5h-11q-1.5 0 -1.5 -1.5v-1q0 -1.5 1.5 -1.5ZM3 9h2v6m16-6h-2v6M12 17v4m-6 1 6-2 6 2"},
+      {"slug": "furniture-kids", "name": "Детская мебель", "d": "M3 21V5m18 0v16M3 8h18M3 17h18M7 8v9m5-9v9m5-9v9M9 5h6"}
+    ]
+  },
+  {
+    "slug": "auto-parts-engine-gearbox", "name": "Автозапчасти: двигатель/КПП", "d": "M2 10h4V7h5V4H8m3 0h5M6 7h10l2 4h4v7h-4l-2 2H9l-3-3H3v-7M11 10l-2 4h5l-2 3",
+    "children": [
+      {"slug": "auto-engine-parts", "name": "Двигатель", "d": "M5 4h14v7l-7 3-7-3ZM5 7h14M10 14l-2 5 4 3 4-3-2-5M11 18a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z"},
+      {"slug": "auto-timing", "name": "ГРМ/цепи", "d": "M2 16a5 5 0 1 0 10 0a5 5 0 1 0 -10 0ZM13 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM3 13 14 4m-4 16 10-10M6.7 16a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM16.7 7a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "auto-clutch", "name": "Сцепление", "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3m0-14-3 3M8 16l-3 3"},
+      {"slug": "auto-manual-gearbox", "name": "МКПП", "d": "M5 5v14M12 5v14M19 5v14M5 12h14M3.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM10.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0ZM17.5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z"},
+      {"slug": "auto-auto-gearbox", "name": "АКПП", "d": "M8 2h8q3 0 3 3v14q0 3 -3 3h-8q-3 0 -3 -3v-14q0 -3 3 -3ZM9 6v4h5v4h-4v4M7.5 6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z"},
+      {"slug": "auto-turbos", "name": "Турбины", "d": "M13 3a9 9 0 1 0 9 9V3ZM13 3v4M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM12 8v4l3 2"},
+      {"slug": "auto-fuel-system", "name": "Топливная система", "d": "M3 21V4h11v17ZM6 7h5v5H6ZM14 10q4 0 4 4v2q3 3 3-1V7l-4-4M18 5v4h3"},
+      {"slug": "auto-cooling", "name": "Охлаждение", "d": "M4 7h16v12H4ZM2 4h20M9 4v3m6-3v3M8 10v6m4-6v6m4-6v6M3 12H1m20 4h2"},
+      {"slug": "auto-exhaust", "name": "Выхлоп", "d": "M9 7h6q3 0 3 3v3q0 3 -3 3h-6q-3 0 -3 -3v-3q0 -3 3 -3ZM2 10h4m12 3h4v4M10 7v9m4-9v9M3 20h4"},
+      {"slug": "auto-engine-mounts", "name": "Подушки двигателя", "d": "M3 18h18v3H3ZM6 18V9h12v9M9 9V5h6v4M12 5V2M6 12h12M6 15h12"}
+    ]
+  },
+  {
+    "slug": "auto-parts-suspension-brakes", "name": "Автозапчасти: ходовая/тормоза", "d": "M2 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0ZM7 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM14 5h6l2 7-3 5h-4l2-6ZM4 8l2 1m-2 7 2-1m5 4v-2",
+    "children": [
+      {"slug": "auto-shocks", "name": "Амортизаторы", "d": "M12 2v4m0 12v4M7 6h10L7 9l10 3-10 3h10M8 15v3h8v-3M8 2h8m-8 20h8"},
+      {"slug": "auto-arms", "name": "Рычаги", "d": "M3 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM10 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM17 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM3 16 10 4m4 0 7 12M7 17l5-7 5 7M7 19h10"},
+      {"slug": "auto-bearings", "name": "Подшипники", "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0ZM10.8 5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM3.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM17.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0ZM10.8 19a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0Z"},
+      {"slug": "auto-stabilizers", "name": "Стойки стабилизатора", "d": "M5 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM13 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM8 8l6 9M10 7l6 9M3 5h5m8 14h5"},
+      {"slug": "auto-brake-discs", "name": "Тормозные диски", "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM11.7 5a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM11.7 19a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM4.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM18.7 12a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM6.7 7a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0ZM16.7 17a0.3 0.3 0 1 0 0.6 0a0.3 0.3 0 1 0 -0.6 0Z"},
+      {"slug": "auto-brake-pads", "name": "Тормозные колодки", "d": "M2 9Q12 0 22 9l-4 9q-6-4-12 0ZM5 12q7-5 14 0M12 10v6"},
+      {"slug": "auto-calipers", "name": "Суппорты", "d": "M4 6h14l3 4-4 9h-4l2-7H9l-2 7H3ZM5 10h5m3-1h4"},
+      {"slug": "auto-steering", "name": "Рулевое управление", "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM3 9l6 2m6 0 6-2m-9 6v7M4 15l5-2m6 0 5 2"},
+      {"slug": "auto-cv-joints", "name": "ШРУС", "d": "M2 10h5l1-5h3l1 3h2l1-2h3v12h-3l-1-2h-2l-1 3H8l-1-5H2ZM18 10h4v4h-4M11 8v8"},
+      {"slug": "auto-wheels-tires", "name": "Шины и диски", "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0ZM5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM12 12V5m0 7 7-2m-7 2 4 6m-4-6-4 6m4-6-7-2"}
+    ]
+  },
+  {
+    "slug": "auto-electronics", "name": "Автоэлектрика и электроника", "d": "M3.5 6h17q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM5 6V3h4v3m6 0V3h4v3M5 12h4m-2-2v4M15 12h4",
+    "children": [
+      {"slug": "auto-batteries", "name": "Аккумуляторы", "d": "M3.5 6h17q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM5 6V3h4v3m6 0V3h4v3M13 9l-4 5h6l-3 3"},
+      {"slug": "auto-alternators", "name": "Генераторы", "d": "M2 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0ZM7 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM18 8h4v8h-4M5 7l2 2m6 6 2 2m0-10-2 2m-6 6-2 2"},
+      {"slug": "auto-starters", "name": "Стартеры", "d": "M6.5 8h10q1.5 0 1.5 1.5v7q0 1.5 -1.5 1.5h-10q-1.5 0 -1.5 -1.5v-7q0 -1.5 1.5 -1.5ZM5 10H2v6h3M18 11h4v4h-4M8 8V4h8v4M9 8v10"},
+      {"slug": "auto-lighting", "name": "Освещение", "d": "M11 6a9 6 0 0 1 0 12V6ZM2 6l6 2m-6 3 6 1m-6 4h6"},
+      {"slug": "auto-ecu", "name": "Блоки управления", "d": "M6 4h12q2 0 2 2v10q0 2 -2 2h-12q-2 0 -2 -2v-10q0 -2 2 -2ZM8 9h3v4H8Zm6-1h3m-3 4h3M7 18v3m5-3v3m5-3v3"},
+      {"slug": "auto-sensors", "name": "Датчики", "d": "M2 9h6v6H2Zm6 1h8v4H8M17 8q4 4 0 8m3-10q6 6 0 12"},
+      {"slug": "auto-fuses", "name": "Предохранители", "d": "M5 4h14v11H5ZM8 15v6m8-6v6M8 12V8l4 3 4-3v4"},
+      {"slug": "auto-wiring", "name": "Провода и разъемы", "d": "M2 12h6V7h8v10H8v-5M16 9h5m-5 6h5M11 7v10M2 9h3m-3 6h3"},
+      {"slug": "auto-multimedia", "name": "Мультимедиа", "d": "M3.5 5h17q1.5 0 1.5 1.5v11q0 1.5 -1.5 1.5h-17q-1.5 0 -1.5 -1.5v-11q0 -1.5 1.5 -1.5ZM6 9h5v6H6ZM15 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z"},
+      {"slug": "auto-alarms", "name": "Сигнализации", "d": "M6 10a5 5 0 0 1 10 0v4l2 3H4l2-3ZM9 20h4M3 5 2 8m17-3 2 3"}
+    ]
+  },
+  {
+    "slug": "auto-chemicals-detailing", "name": "Автохимия, масла, детейлинг", "d": "M2 10h3l3-3h8v5l6-3-2 5-8 5H6ZM5 4h10M10 4v3M21 17q-4 5 0 5t0-5",
+    "children": [
+      {"slug": "auto-oils-engine", "name": "Масла моторные", "d": "M3 21V7h9l4-4h4v18ZM4 7V4h5v3M8 16q-2-2 2-6 5 6 0 7M15 10l2-2v5"},
+      {"slug": "auto-oils-gearbox", "name": "Масла трансмиссионные", "d": "M7 3h9v5l3 4v9H4v-9l3-4ZM7 7h9M8.5 15a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM11.5 12v6m-3-3h6"},
+      {"slug": "auto-coolants", "name": "ОЖ и антифриз", "d": "M7 3h10v4H7ZM8 7l-3 4v10h14V11l-3-4M12 11v7m-3-5 6 3m-6 0 6-3"},
+      {"slug": "auto-brake-fluids", "name": "Тормозные жидкости", "d": "M6 4h12v4H6ZM7 8l-2 3v10h14V11l-2-3M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM8 11q-3 3 0 6m8-6q3 3 0 6"},
+      {"slug": "auto-cleaners", "name": "Шампуни и очистители", "d": "M3 4h12v4h-4l-1 5 4 4v4H3v-5l4-8H3ZM7 8h4m7-4 3-1m-3 4 3 1"},
+      {"slug": "auto-polishes", "name": "Полироли", "d": "M2 15a8 4 0 1 0 16 0a8 4 0 1 0 -16 0ZM2 15v3a8 4 0 0 0 16 0v-3M16 3v6m-3-3h6M21 9v3m-1-2h2"},
+      {"slug": "auto-protective-coatings", "name": "Защитные покрытия", "d": "M12 2l8 4v6q0 6-8 10-8-4-8-10V6ZM8 12l3 3 5-6"},
+      {"slug": "auto-interior-clean", "name": "Химчистка салона", "d": "M4 3h6v9h9v6H7l-3-8ZM7 18v3m11-3v3M16 3v6m-3-3h6"},
+      {"slug": "auto-washer-fluid", "name": "Стеклоомыватели", "d": "M2 9q10-4 20 0l-3 10q-7-3-14 0ZM12 17l4-6M8 4l1 1m7-1-1 1M12 2v2"},
+      {"slug": "auto-fragrances", "name": "Ароматизаторы", "d": "M12 2v3l-5 6h3l-5 5h4l-5 4h16l-5-4h4l-5-5h3l-5-6M12 20v2"}
+    ]
+  }
+]

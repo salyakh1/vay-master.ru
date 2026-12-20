@@ -1,5 +1,6 @@
 'use client'
 
+import ProductFilterIcon from '@/components/catalog/ProductFilterIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/providers'
@@ -320,7 +321,10 @@ export default function SellerOnboardingPage() {
                                   hasSelected ? 'bg-indigo-50/50' : 'bg-white',
                                 ].join(' ')}
                               >
-                                <span className="text-sm text-gray-800 truncate">{cat.name}</span>
+                                <span className="flex min-w-0 items-center gap-2">
+                                  <ProductFilterIcon category={cat} size={22} className={hasSelected ? 'text-brand-accent' : 'text-slate-500'} />
+                                  <span className="text-sm min-w-0 text-gray-800 [overflow-wrap:anywhere]">{cat.name}</span>
+                                </span>
                                 <span className="text-gray-400 shrink-0 ml-2">
                                   {subs.filter((s) => selectedSubcategoryIds.includes(s.id)).length}
                                   {subs.length > 0 ? ` / ${subs.length}` : ''} →
@@ -351,7 +355,10 @@ export default function SellerOnboardingPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 shrink-0">
-              <h2 className="text-lg font-bold text-black truncate pr-2">{modalCategory.name}</h2>
+              <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold text-black pr-2">
+                <ProductFilterIcon category={modalCategory} className="text-brand-accent" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{modalCategory.name}</span>
+              </h2>
               <button
                 type="button"
                 onClick={() => setModalCategory(null)}
@@ -372,13 +379,14 @@ export default function SellerOnboardingPage() {
                       type="button"
                       onClick={() => toggleSubcategory(s.id)}
                       className={[
-                        'px-3 py-2 rounded-full text-sm border transition-colors whitespace-nowrap overflow-hidden max-w-full',
+                        'inline-flex items-center gap-2 px-3 py-2 rounded-2xl text-sm border transition-colors max-w-full',
                         selected
                           ? 'bg-indigo-600 border-indigo-600 text-white'
                           : 'bg-white border-gray-200 text-gray-800 hover:bg-gray-50',
                       ].join(' ')}
                     >
-                      <span className="block truncate">{s.name}</span>
+                      <ProductFilterIcon category={modalCategory} subcategory={s} size={20} />
+                      <span className="min-w-0 text-left [overflow-wrap:anywhere]">{s.name}</span>
                     </button>
                   )
                 })}
@@ -424,10 +432,11 @@ export default function SellerOnboardingPage() {
                   key={`chip-sub-${s.id}`}
                   type="button"
                   onClick={() => toggleSubcategory(s.id)}
-                  className="px-3 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200 hover:bg-gray-200 truncate max-w-[200px]"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200 hover:bg-gray-200 max-w-full"
                   title="Убрать"
                 >
-                  {s.name} ×
+                  <ProductFilterIcon category={productCategories.find(c => c.id === s.category_id)} subcategory={s} size={16} />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{s.name}</span> ×
                 </button>
               ))
             )}

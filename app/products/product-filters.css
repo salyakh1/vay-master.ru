@@ -1,0 +1,65 @@
+.pf-open,.pf-tag,.pf-link,.pf-applied,.pf-bar,.pf-bar button,.pf-wrap,.pf-between,.pf-row,.pf-field,.pf-prices,.pf-prices label,.pf-subs button,.pf-stack button,.pf-card header,.pf-card footer {display:flex;align-items:center;gap:8px}
+.pf-open,.pf-tag,.pf-bar button,.pf-empty button,.pf-wrap button {border:1px solid #e4e6eb;background:white;border-radius:12px;min-height:38px;padding:6px 11px;font-size:13px;font-weight:550}
+.pf-open{color:#263343;gap:6px;flex:none}
+.pf-open svg,.pf-bar svg,.pf-link,.pf-empty button,.pf-tag,.pf-location{color:#b92e28}
+.pf-open b{background:#c7362f;color:white;font-size:11px;padding:2px 5px;border-radius:11px}
+.pf-applied,.pf-wrap{flex-wrap:wrap;gap:6px}
+.pf-applied{margin-top:9px}
+.pf-applied .pf-tag,.pf-wrap .pf-tag{min-height:32px;max-width:100%;font-size:12px;border-color:#f4cecb;background:#fff4f3;overflow-wrap:anywhere}
+.pf-tag span{overflow-wrap:anywhere;min-width:0}
+.pf-tag svg,.pf-row svg,.pf-subs svg{flex:none}
+.pf-link,.pf-location{font-weight:600;font-size:13px;min-height:38px}
+.pf-location{margin:4px 14px;text-align:left}
+.pf-bar{padding:10px 14px;justify-content:space-between;flex-wrap:wrap;color:#46566b;font-size:12px}
+.pf-bar button{font-size:12px;gap:4px;padding:4px 8px;min-height:34px}
+.pf-bar select{font-size:12px;font-weight:600;background:transparent;color:#b92e28;max-width:100%;min-height:34px}
+.pf-empty{display:grid;gap:10px;padding:30px 16px;text-align:center;color:#445468;background:white;font-size:14px;justify-items:center}
+.pf-modal{position:fixed;inset:0;padding:0;margin:auto auto 0;width:min(100vw,520px);max-width:100%;max-height:100%;border:none;background:white;border-radius:24px 24px 0 0;color:#1c2533;font-size:14px;overscroll-behavior:contain}
+.pf-modal::backdrop{background:rgb(19 28 43 / .44)}
+.pf-card{display:flex;flex-direction:column;height:min(92vh,860px);height:min(94dvh,860px);max-width:100%;background:#f5f6f8}
+.pf-card button{touch-action:manipulation}
+.pf-card button:focus-visible,.pf-open:focus-visible,.pf-applied button:focus-visible,.pf-bar button:focus-visible{outline:2px solid #bd332d;outline-offset:1px}
+.pf-card header,.pf-card footer{flex:none;justify-content:space-between;padding:10px 16px;background:white}
+.pf-card header{border-bottom:1px solid #e9ebef}
+.pf-card header button:first-child{display:grid;place-items:center;background:#f3f5f7;border-radius:50%;width:38px;height:38px;font-size:23px}
+.pf-card header button:last-child{color:#ba3028;font-size:13px;min-height:40px;font-weight:600}
+.pf-card header h2{font-size:18px;font-weight:700;line-height:1.2}
+.pf-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px;scrollbar-width:thin}
+.pf-body section,.pf-body>.pf-row,.pf-body>.pf-field{margin-bottom:10px}
+.pf-body section{background:white;border-radius:18px;padding:15px 14px;border:1px solid #eceef0}
+.pf-body h3{font-size:15px;font-weight:700;margin:0 0 11px;color:#18202b}
+.pf-row,.pf-field,.pf-prices label,.pf-stack button,.pf-subs button,.pf-cats button{padding:10px 12px;min-height:46px;border-radius:13px;background:white;border:1px solid #dde1e6;max-width:100%;text-align:left;line-height:1.3}
+.pf-row,.pf-field,.pf-stack button{width:100%}
+.pf-field,.pf-prices label{color:#53667c;min-width:0;padding-block:6px}
+.pf-field:focus-within,.pf-prices label:focus-within{border-color:#c7362f;box-shadow:0 0 0 2px #c7362f14}
+.pf-field input,.pf-prices input{flex:1;min-width:0;width:0;border:none;outline:none;font-size:16px;color:#202734;background:transparent;padding:4px 0}
+.pf-field button{padding:6px}
+.pf-prices label{flex:1;font-size:12px}
+.pf-between,.pf-stack button{justify-content:space-between;font-size:13px}
+.pf-between{margin:6px 0}
+.pf-between b{font-weight:600}
+.pf-help,.pf-warning{margin:8px 0 0;font-size:12px;color:#50637b;line-height:1.45}
+.pf-warning{color:#b52520}
+.pf-stack{display:grid;gap:6px}
+.pf-wrap button{border-radius:18px;font-size:12px;min-height:36px}
+.pf-card button[aria-pressed=true]{color:#b72b25;border-color:#c7362f;background:#fff3f1;font-weight:600}
+.pf-row span,.pf-subs span{flex:1;min-width:0;overflow-wrap:break-word}
+.pf-row svg,.pf-subs svg,.pf-cats svg{color:#596d84}
+.pf-card [aria-pressed=true] svg{color:inherit}
+.pf-cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pf-cats button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:12px 4px;text-align:center;font-size:13px;font-weight:500}
+.pf-cats span{max-width:100%;overflow-wrap:anywhere}
+.pf-subs{display:flex;gap:8px;flex-wrap:wrap}
+.pf-subs button{flex:1 1 100%;min-width:min-content;font-size:13px;padding:12px 9px}
+.pf-card footer{border-top:1px solid #e6e8ec;padding-bottom:max(12px,env(safe-area-inset-bottom));gap:10px}
+.pf-card footer button{min-height:48px;font-size:14px;border-radius:14px;font-weight:650;padding:8px 12px}
+.pf-cancel{background:#f2f3f5;flex:0 0 30%}
+.pf-apply{background:#c7362f;color:white;flex:1}
+.pf-apply:disabled{opacity:.5}
+@media(min-width:390px){.pf-subs button{flex-basis:calc(50% - 4px)}}
+@media(min-width:510px){.pf-cats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:600px){.pf-modal{margin:auto;border-radius:24px}.pf-card{height:min(90dvh,810px)}}
+@media(max-width:375px){.pf-cats button{font-size:12px}.pf-body{padding:8px}.pf-body section{padding:12px 9px}.pf-card header,.pf-card footer{padding-inline:10px}.pf-open{padding:6px;font-size:12px}.pf-bar{gap:4px;padding:8px 9px}.pf-bar select,.pf-bar button,.pf-bar{font-size:11px}.pf-card header h2{font-size:16px}}
+.pf-card .pf-distances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pf-distances button{padding-inline:3px;min-height:40px}
+@media(min-width:480px){.pf-card .pf-distances{grid-template-columns:repeat(6,minmax(0,1fr))}}

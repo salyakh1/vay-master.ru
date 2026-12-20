@@ -125,7 +125,7 @@ export default function Navbar({ bottomOnly = false, topOnly = false }: NavbarPr
           <Link href="/products" className={itemClass(sellersActive)} prefetch={false}>
             {tabIcon(Store, sellersActive)}
             <span className={`text-[9px] sm:text-[10px] leading-tight truncate w-full text-center ${sellersActive ? 'font-semibold' : 'font-medium'}`}>
-              Продавцы
+              Товары
             </span>
           </Link>
 

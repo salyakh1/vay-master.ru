@@ -1,46 +1,47 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Plus, ShoppingBag } from '@/components/icons'
+import { Camera, ShoppingBag, Store } from '@/components/icons'
 import type { Product } from '@/lib/supabase'
+import { cardPhotos, cardPrice, cardStock, recentProduct } from '@/lib/product-card'
+import './product-grid-card.css'
 
-export default function ProductGridCardCompact({ product }: { product: Product }) {
-  const seller = product.seller as { full_name?: string } | undefined
-  const img = product.images?.[0]
-  const isNew =
-    product.created_at &&
-    Date.now() - new Date(product.created_at).getTime() < 7 * 24 * 60 * 60 * 1000
+function ProductPhoto({ photos }: { photos: string[] }) {
+  const [index, setIndex] = useState(0)
+  const src = photos[index]
+  if (!src) return <span className="vm-pc-missing"><ShoppingBag size={28} aria-hidden/>Нет фото</span>
+  const optimized = src.startsWith('/') || /^https:\/\/[a-z0-9.-]+\.supabase\.(co|in)\/storage\/v1\/object\/public\//i.test(src)
+  return <>
+    <Image key={src} src={src} alt="" fill sizes="(max-width: 512px) 48vw, 240px"
+      unoptimized={!optimized} className="vm-pc-photo" onError={() => setIndex(index + 1)} />
+    {photos.length - index > 1 && <span className="vm-pc-count">
+      <Camera size={13} aria-hidden/><span className="sr-only">Фото </span>{photos.length - index}
+    </span>}
+  </>
+}
 
+export default function ProductGridCardCompact({ product, storefront = false }: {
+  product: Product
+  storefront?: boolean
+}) {
+  const [fresh, setFresh] = useState(false)
+  useEffect(() => { setFresh(recentProduct(product.created_at, Date.now())) }, [product.created_at])
+  const photos = cardPhotos(product.images)
+  const stock = cardStock(product)
+  const seller = !storefront && product.seller?.full_name?.trim()
   return (
-    <Link href={`/products/${product.id}`} className="block">
-      <div className="bg-white rounded-[14px] overflow-hidden border border-[#e5e5ea]">
-        <div className="relative h-[88px] bg-[#f2f2f7] flex items-center justify-center">
-          {img ? (
-            <Image src={img} alt={product.name} fill className="object-cover" sizes="50vw" />
-          ) : (
-            <ShoppingBag className="text-slate-300" size={28} strokeWidth={1.5} />
-          )}
-          {isNew && (
-            <span className="absolute top-1.5 left-1.5 bg-brand-accent text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded-md">
-              NEW
-            </span>
-          )}
-        </div>
-        <div className="p-2 pt-2">
-          <p className="text-[11px] text-[#1c1c1e] font-semibold mb-0.5 line-clamp-2 leading-snug min-h-[28px]">{product.name}</p>
-          {seller?.full_name && (
-            <p className="text-[9px] text-[#8e8e93] mb-1 truncate">{seller.full_name}</p>
-          )}
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] text-brand-accent font-extrabold tracking-tight">
-              {product.price.toLocaleString('ru-RU')} ₽
-            </span>
-            <span className="bg-brand-accent text-white w-[26px] h-[26px] rounded-[7px] flex items-center justify-center">
-              <Plus size={16} strokeWidth={2.5} />
-            </span>
-          </div>
-        </div>
+    <Link href={`/products/${product.id}`} className="vm-product-tile">
+      <div className="vm-pc-media">
+        <ProductPhoto key={JSON.stringify(photos)} photos={photos}/>
+        {fresh && stock === 'В наличии' && <span className="vm-pc-new">Новинка</span>}
+      </div>
+      <div className="vm-pc-body">
+        <strong className="vm-pc-price">{cardPrice(product.price)}</strong>
+        <span className="vm-pc-name" title={product.name}>{product.name || 'Товар'}</span>
+        {seller && <span className="vm-pc-shop"><Store size={14} aria-hidden/><span title={seller}>{seller}</span></span>}
+        <span className="vm-pc-stock" data-available={stock === 'В наличии'}>{stock}</span>
       </div>
     </Link>
   )

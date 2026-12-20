@@ -1,3 +1,4 @@
+import { productOr } from '@/lib/product-search'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
@@ -135,7 +136,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (q) {
-      query = query.or(`name.ilike.%${q}%,description.ilike.%${q}%`)
+      query = query.or(productOr(q))
     }
 
     const { data, error } = await query

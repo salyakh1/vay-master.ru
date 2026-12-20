@@ -29,9 +29,9 @@ export default function SearchPageSkeleton() {
         </div>
       </div>
 
-      <div className="bg-white px-3.5 pt-3 pb-2">
-        <div className="h-3.5 w-28 bg-[#f2f2f7] rounded animate-pulse mb-3" />
-        <div className="grid grid-cols-2 gap-2">
+      <div className="px-2.5 min-[360px]:px-3.5 pt-3 pb-2">
+        <div className="h-6 w-32 bg-[#e6e6eb] rounded animate-pulse mb-3" />
+        <div className="vm-master-grid">
           {Array.from({ length: 6 }).map((_, i) => (
             <MasterListCardSkeleton key={i} />
           ))}

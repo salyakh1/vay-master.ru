@@ -33,29 +33,38 @@ export default function CompactPageBanner({
   const { user } = useAuth()
   const [banners, setBanners] = useState<AdBanner[]>(initialBanners ?? [])
   const [index, setIndex] = useState(0)
+  const [failedImages, setFailedImages] = useState<string[]>([])
 
   useEffect(() => {
     let cancelled = false
     setBanners(initialBanners ?? [])
+    setIndex(0)
+    setFailedImages([])
     fetch(`/api/banners?page=${page}&limit=10`, { cache: 'no-store' })
       .then((r) => (cancelled || !r.ok ? null : r.json()))
       .then((data) => {
-        if (cancelled) return
-        setBanners(Array.isArray(data?.banners) ? data.banners : [])
+        if (cancelled || !Array.isArray(data?.banners)) return
+        setBanners(data.banners)
+        setIndex((previous) => previous < data.banners.length ? previous : 0)
       })
       .catch(() => {
-        if (!cancelled) setBanners([])
+        // При временном сбое оставляем последнюю подтверждённую сервером подборку.
       })
     return () => {
       cancelled = true
     }
   }, [page, initialBanners])
 
+  const visible = page === 'search'
+    ? banners.filter((item) => !item.image_url || !failedImages.includes(item.image_url))
+    : banners
+  const current = index < visible.length ? index : 0
+
   useEffect(() => {
-    if (banners.length <= 1) return
-    const t = setInterval(() => setIndex((i) => (i + 1) % banners.length), 5000)
+    if (visible.length <= 1) return
+    const t = setInterval(() => setIndex((i) => (i + 1) % visible.length), 5000)
     return () => clearInterval(t)
-  }, [banners.length])
+  }, [visible.length])
 
   const handleClick = (banner: AdBanner) => {
     fetch(`/api/banners/${banner.id}/click`, { method: 'POST' }).catch(() => {})
@@ -72,9 +81,9 @@ export default function CompactPageBanner({
     else if (banner.target_type === 'order' && banner.target_id) router.push(`/orders/${banner.target_id}`)
   }
 
-  if (banners.length === 0) return null
+  if (visible.length === 0) return null
 
-  const banner = banners[index]
+  const banner = visible[current]
   const hasImage = !!banner.image_url
   const cta = (banner.brand_name || '').trim() || buttonLabel
   /** Готовая картинка: без наших заголовков/кнопки/затемнения */
@@ -88,24 +97,27 @@ export default function CompactPageBanner({
       !(banner.brand_name || '').trim())
 
   const dots =
-    banners.length > 1 ? (
-      <div className="flex gap-1.5 justify-center pt-1.5 pb-0.5">
-        {banners.map((_, i) => (
+    visible.length > 1 ? (
+      <div className={page === 'search' ? 'flex justify-center' : 'flex gap-1.5 justify-center pt-1.5 pb-0.5'}>
+        {visible.map((_, i) => (
           <button
             key={i}
             type="button"
             onClick={() => setIndex(i)}
-            className={`h-1.5 rounded-full transition-all ${
-              i === index ? 'bg-brand-accent w-1.5' : 'bg-[#d0d0d0] w-1.5'
+            aria-pressed={current === i}
+            className={page === 'search' ? 'grid place-items-center w-7 h-6 rounded-lg' : `h-1.5 rounded-full transition-all ${
+              i === current ? 'bg-brand-accent w-1.5' : 'bg-[#d0d0d0] w-1.5'
             }`}
             aria-label={`Баннер ${i + 1}`}
-          />
+          >
+            {page === 'search' && <span className={`h-1.5 rounded-full ${i === current ? 'w-3 bg-brand-accent' : 'w-1.5 bg-[#c3c7d0]'}`} />}
+          </button>
         ))}
       </div>
     ) : null
 
   return (
-    <div className="px-3.5 pt-2.5 pb-0.5">
+    <div className={page === 'search' ? 'px-3.5 pt-2.5 bg-white' : 'px-3.5 pt-2.5 pb-0.5'}>
       <button
         type="button"
         onClick={() => handleClick(banner)}
@@ -114,6 +126,10 @@ export default function CompactPageBanner({
         {hasImage ? (
           <img
             src={banner.image_url}
+            onError={page === 'search' ? () => {
+              const url = banner.image_url
+              if (url) setFailedImages((prev) => prev.includes(url) ? prev : [...prev, url])
+            } : undefined}
             alt={banner.title || 'Реклама'}
             className="absolute inset-0 w-full h-full object-cover"
           />

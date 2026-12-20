@@ -1,3 +1,4 @@
+import { productPattern, productQuery, type SearchHit } from '@/lib/product-search'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
@@ -30,41 +31,36 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // Режим «поиск товаров»: 1 категория/подкатегория каталога + 3 товара (с названием категории)
     if (forProducts) {
-      const mainList: Array<{ id: string; name: string; type: 'category' | 'subcategory' }> = []
-      const productsList: Array<{ id: string; name: string; category_name: string | null }> = []
+      const term = productQuery(query)
+      if (term.length < 2) return NextResponse.json({ suggestions: [] })
+      const pattern = productPattern(term)
+      // Public shop directory only. The new client takes product hits from its filtered grid.
+      const stores = await supabase.from('profiles').select('id,full_name,city')
+        .eq('role', 'seller').filter('full_name', 'imatch', pattern)
+        .order('full_name').order('city').order('id').limit(4)
+      if (stores.error) return NextResponse.json({ suggestions: [] }, { status: 503 })
+      const shops: SearchHit[] = (stores.data ?? []).map(s => ({
+        type: 'shop', id: s.id, name: s.full_name, city: s.city,
+      }))
+      if (searchParams.get('scope') === 'shops') return NextResponse.json({ suggestions: shops })
 
-      const [subRes, catRes, prodRes] = await Promise.all([
-        supabase.from('product_subcategories').select('id, name').ilike('name', `%${query}%`).limit(1),
-        supabase.from('product_categories').select('id, name').ilike('name', `%${query}%`).limit(1),
-        supabase
-          .from('products')
-          .select('id, name, product_categories(name)')
-          .ilike('name', `%${query}%`)
-          .eq('in_stock', true)
-          .limit(3),
+      // Compatibility for clients using the combined autocomplete endpoint.
+      const [subs, cats, goods] = await Promise.all([
+        supabase.from('product_subcategories').select('id,name,category_id,product_categories(name)')
+          .filter('name','imatch',pattern).order('name').limit(4),
+        supabase.from('product_categories').select('id,name').filter('name','imatch',pattern).order('name').limit(3),
+        supabase.from('products').select('id,name,product_categories(name)').eq('in_stock',true)
+          .or('stock_count.is.null,stock_count.gt.0').filter('name','imatch',pattern).order('name').limit(3),
       ])
-
-      if (subRes.data?.length) {
-        mainList.push(...subRes.data.map((s) => ({ id: s.id, name: s.name, type: 'subcategory' as const })))
-      }
-      if (catRes.data?.length && mainList.length === 0) {
-        mainList.push(...catRes.data.map((c) => ({ id: c.id, name: c.name, type: 'category' as const })))
-      }
-      if (prodRes.data?.length) {
-        for (const row of prodRes.data as any[]) {
-          const catName = row.product_categories?.name ?? null
-          productsList.push({ id: row.id, name: row.name, category_name: catName })
-        }
-      }
-
-      const mainOne = mainList[0] ?? null
-      const suggestions = [
-        ...(mainOne ? [{ id: mainOne.id, name: mainOne.name, type: mainOne.type, category_name: null as string | null }] : []),
-        ...productsList.map((p) => ({ id: p.id, name: p.name, type: 'product' as const, category_name: p.category_name })),
-      ]
-      return NextResponse.json({ suggestions })
+      if (subs.error || cats.error || goods.error) return NextResponse.json({ suggestions: [] }, { status: 503 })
+      const parentName = (v: unknown) => ((Array.isArray(v) ? v[0] : v) as {name?: string} | null)?.name
+      return NextResponse.json({ suggestions: [
+        ...subs.data.map(x => ({ type:'subcategory', id:x.id, name:x.name, category_id:x.category_id, category_name:parentName(x.product_categories) })),
+        ...cats.data.map(x => ({ type:'category', id:x.id, name:x.name })),
+        ...goods.data.map(x => ({ type:'product', id:x.id, name:x.name, category_name:parentName(x.product_categories) })),
+        ...shops,
+      ] })
     }
 
     // Режим «поиск мастеров»: каталожные подсказки с путём и ID

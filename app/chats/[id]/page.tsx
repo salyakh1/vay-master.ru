@@ -9,7 +9,7 @@ import { supabase, Message, User } from '@/lib/supabase'
 import { format } from 'date-fns'
 import { ru } from 'date-fns/locale'
 import Link from 'next/link'
-import { formatDateDivider, getInitials, isSystemStyleMessage, stripProductPathFromContent } from '@/components/chats/chat-utils'
+import { formatDateDivider, getInitials, isSystemStyleMessage, messageProductPath, stripProductPathFromContent } from '@/components/chats/chat-utils'
 import FilterIcon from '@/components/catalog/FilterIcon'
 import {
   AlertCircle,
@@ -653,8 +653,9 @@ export default function ChatPage() {
             </div>
             {group.items.map((message) => {
               const isOwn = message.sender_id === user.id
+              const linkedProduct = messageProductPath(message.content || '')
               const visibleText = stripProductPathFromContent(message.content || '')
-              const isSystem = !isOwn && visibleText && isSystemStyleMessage(visibleText)
+              const isSystem = !linkedProduct && !isOwn && visibleText && isSystemStyleMessage(visibleText)
 
               if (isSystem) {
                 return (
@@ -682,6 +683,9 @@ export default function ChatPage() {
                       />
                     </div>
                   )}
+                  {linkedProduct && <Link href={linkedProduct} className="text-xs text-brand-accent underline py-2">
+                    Открыть товар · {linkedProduct.split('/').pop()?.slice(0,8)}
+                  </Link>}
                   {visibleText ? (
                     <div
                       className={`px-3 py-2 text-[12px] leading-relaxed rounded-2xl whitespace-pre-wrap break-words ${

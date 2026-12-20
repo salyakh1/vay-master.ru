@@ -1,3 +1,5 @@
+import { productQuery } from '@/lib/product-search'
+import { readProductFilters } from '@/lib/product-filters'
 import ProductsClient from './ProductsClient'
 import { getBannersForPage } from '@/lib/server-data'
 import { getInitialProductsForCatalog } from '../search/getInitialSearchData'
@@ -26,19 +28,20 @@ export default async function ProductsPage({
 }: {
   searchParams?: SearchParams
 }) {
-  const q = typeof searchParams?.q === 'string' ? searchParams.q : ''
-  const category = typeof searchParams?.category === 'string' ? searchParams.category : ''
-
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(searchParams ?? {})) {
+    if (Array.isArray(value)) value.forEach(v => params.append(name, v))
+    else if (value != null) params.set(name, value)
+  }
   const [banners, initial] = await Promise.all([
     getBannersForPage('products'),
-    getInitialProductsForCatalog({ q, category }),
+    getInitialProductsForCatalog(productQuery(params.get('q') || ''), readProductFilters(params)),
   ])
 
   return (
     <ProductsClient
       initialBanners={banners}
-      initialProducts={initial.items}
-      initialTotal={initial.total}
+      initial={initial}
     />
   )
 }

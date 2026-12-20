@@ -1,25 +1,29 @@
 'use client'
 
+import ProductSearch from './ProductSearch'
+import { useCatalogReturn } from './useCatalogReturn'
+import { productQuery, type SearchHit } from '@/lib/product-search'
+import ProductFilterIcon from '@/components/catalog/ProductFilterIcon'
 import { useEffect, useState, Suspense, useMemo, useRef, useCallback } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import ProductsLoading from './loading'
-import { supabase, Product, ProductCategory, ProductSubcategory, PRODUCT_CATEGORY_SECTIONS, Order } from '@/lib/supabase'
+import { supabase, ProductCategory, ProductSubcategory, Order } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import CompactPageBanner from '@/components/CompactPageBanner'
 import ProductGridCardCompact from '@/components/ProductGridCardCompact'
-import Link from 'next/link'
 import {
-  ChevronDown,
   LayoutGrid,
   MapPin,
-  Search,
   SlidersHorizontal,
   X,
-  getProductCategoryIcon,
 } from '@/components/icons'
 import AuthRequiredModal from '@/components/AuthRequiredModal'
-import { sanitizeProductsForGuest } from '@/lib/guest-access'
+import { clearProductFilters, pickCategory, productParams, productSorts, readProductFilters,
+  toggleSub, validPoint, type Point, type ProductFilters, type ProductSort } from '@/lib/product-filters'
+import { useProductCatalog, type InitialCatalog } from './useProductCatalog'
+import ProductFilterSheet from './ProductFilterSheet'
+import './product-filters.css'
 import { Story } from '@/lib/supabase'
 import StoriesCircle from '@/components/StoriesCircle'
 import dynamic from 'next/dynamic'
@@ -28,108 +32,97 @@ import { ProductsScrollerSection } from '@/components/scrollers/ProductsScroller
 import { MastersScrollerSection } from '@/components/scrollers/MastersScrollerSection'
 import { useUserLocation } from '@/hooks/useUserLocation'
 import RadiusSetupBanner from '@/components/RadiusSetupBanner'
-import { LIST_PAGE_SIZE } from '@/lib/scrollerApi'
 const StoresMap = dynamic(() => import('@/components/StoresMap'), { ssr: false })
-const RadiusPickerModal = dynamic(() => import('@/components/RadiusPickerModal'), { ssr: false })
 
 type ProductsContentProps = {
-  initialProducts?: Product[] | null
-  initialTotal?: number
+  initial?: InitialCatalog | null
   initialBanners?: import('@/lib/supabase').AdBanner[] | null
 }
 
 function ProductsContent({
-  initialProducts = null,
-  initialTotal = 0,
+  initial,
   initialBanners = null,
 }: ProductsContentProps) {
   const { user } = useAuth()
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const [products, setProducts] = useState<Product[]>(() => initialProducts || [])
-  const [loading, setLoading] = useState(() => !(initialProducts && initialProducts.length > 0))
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [hasMore, setHasMore] = useState(true)
-  const [page, setPage] = useState(1)
-  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '')
-  const [totalCount, setTotalCount] = useState(() => initialTotal || initialProducts?.length || 0)
-  const ssrHydratedRef = useRef(!!(initialProducts && initialProducts.length > 0))
-  const [productSuggestions, setProductSuggestions] = useState<Array<{ id: string; name: string; type: string; category_name?: string | null }>>([])
-  const [showProductSuggestions, setShowProductSuggestions] = useState(false)
-  const [loadingProductSuggestions, setLoadingProductSuggestions] = useState(false)
-  const productSearchWrapperRef = useRef<HTMLDivElement>(null)
-  const productAutocompleteAbortRef = useRef<AbortController | null>(null)
-  const [categoryId, setCategoryId] = useState(() => searchParams.get('category') || '')
-  const [subcategoryIds, setSubcategoryIds] = useState<string[]>(() => {
-    const sub = searchParams.get('subcategory')
-    return sub ? [sub] : []
-  })
-  const [cityFilter, setCityFilter] = useState('')
-  const [cityFilterInput, setCityFilterInput] = useState('')
+  const [searchQuery, setSearchQuery] = useState(productQuery(searchParams.get('q') || ''))
+  const [applied, setApplied] = useState(() => readProductFilters(searchParams))
+  const [point, setPoint] = useState<Point | null>(null)
+  const [catalogState, setCatalogState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [productCategories, setProductCategories] = useState<ProductCategory[]>([])
   const [productSubcategories, setProductSubcategories] = useState<ProductSubcategory[]>([])
   const [showFilters, setShowFilters] = useState(false)
-  const [filterStep, setFilterStep] = useState<'categories' | 'subcategories'>('categories')
-  const [sortMode, setSortMode] = useState<'newest' | 'price_asc' | 'price_desc'>('newest')
-  const [categoryImageFailed, setCategoryImageFailed] = useState<Set<string>>(new Set())
   const [showAuthModal, setShowAuthModal] = useState(false)
 
-  const markCategoryImageFailed = (id: string) => {
-    setCategoryImageFailed((prev) => new Set(prev).add(id))
-  }
   const [stories, setStories] = useState<Story[]>([])
   const [storiesLoading, setStoriesLoading] = useState(false)
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid')
   const [showStoresMap, setShowStoresMap] = useState(false)
-  // Локация для блока «Товары рядом» у пользователей без зоны (не мастер или мастер без радиуса)
-  const [nearbyViewLocation, setNearbyViewLocation] = useState<{ lat: number; lng: number } | null>(() => {
-    if (typeof window === 'undefined') return null
+  const { lat, lng, radiusKm, radiusReady, locationReady } = useUserLocation()
+  useEffect(() => {
     try {
-      const s = localStorage.getItem('vay_nearby_view')
-      if (!s) return null
-      const { lat, lng } = JSON.parse(s) as { lat?: number; lng?: number }
-      if (typeof lat === 'number' && typeof lng === 'number') return { lat, lng }
-    } catch {}
-    return null
-  })
-  const [nearbyGeoloading, setNearbyGeoloading] = useState(false)
+      const saved = JSON.parse(sessionStorage.getItem('vm-products-point') || 'null')
+      if (validPoint(saved)) setPoint(saved)
+    } catch { /* Storage may be unavailable. */ }
+  }, [])
+  const origin = useMemo(() => {
+    if (point) return point
+    if (lat == null || lng == null) return null
+    const pos = {lat, lng}
+    return validPoint(pos) ? pos : null
+  }, [point, lat, lng])
+  const radius = applied.radius ?? (radiusReady ? radiusKm : null)
+  const filters = useMemo(() => ({ ...applied, radius: radius && origin ? radius : 0 }), [applied, radius, origin])
+  const { category: categoryId, city: cityFilter, sort: sortMode } = filters
+  const { products, totalCount, loading, failed, loadingMore, hasMore, loadMore } =
+    useProductCatalog(filters, productQuery(searchQuery), filters.radius ? origin : null, initial)
+  const nearbyCenter = origin
+  const userLat = origin?.lat ?? null
+  const userLng = origin?.lng ?? null
+  const userRadiusKm = filters.radius || undefined
 
-  const { lat: userLat, lng: userLng, radiusKm: userRadiusKm, radiusConfigured, radiusReady, setRadiusKm, setOrigin } = useUserLocation()
-  const [showRadiusModal, setShowRadiusModal] = useState(false)
+  const pending = useRef<{ filters: ProductFilters; point?: Point } | null>(null)
+  const commit = useCallback((next: ProductFilters, q: string, selectedPoint?: Point) => {
+    setApplied(prev => productParams(prev, q).toString() === productParams(next, q).toString() ? prev : next)
+    setSearchQuery(q)
+    if (selectedPoint || !next.radius) {
+      const value = next.radius && selectedPoint ? selectedPoint : null
+      setPoint(value)
+      try {
+        if (value) sessionStorage.setItem('vm-products-point', JSON.stringify(value))
+        else sessionStorage.removeItem('vm-products-point')
+      } catch { /* Keep state in memory. */ }
+    }
+    const url = new URL(window.location.href)
+    url.search = productParams(next, q, url.search).toString()
+    if (url.protocol !== 'file:' && url.href !== window.location.href) window.history.replaceState(null, '', url.href)
+  }, [])
 
-  const hasMasterZone =
-    user?.role === 'master' &&
-    user.master_lat != null &&
-    user.master_lng != null &&
-    user.service_radius_km != null
-
-  const nearbyCenter = nearbyViewLocation
-    ? { lat: nearbyViewLocation.lat, lng: nearbyViewLocation.lng, radiusKm: userRadiusKm }
-    : hasMasterZone
-      ? { lat: user!.master_lat!, lng: user!.master_lng!, radiusKm: userRadiusKm }
-      : userLat != null && userLng != null
-        ? { lat: userLat, lng: userLng, radiusKm: userRadiusKm }
-        : null
-
-  const requestNearbyGeolocation = () => {
-    if (!navigator.geolocation) return
-    setNearbyGeoloading(true)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude
-        const lng = pos.coords.longitude
-        setNearbyViewLocation({ lat, lng })
-        try {
-          localStorage.setItem('vay_nearby_view', JSON.stringify({ lat, lng }))
-        } catch {}
-        setNearbyGeoloading(false)
-      },
-      () => setNearbyGeoloading(false),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
-    )
+  const openFilters = () => {
+    if (!window.history.state?.vmProductDialog) {
+      window.history.pushState({ ...window.history.state, vmProductDialog: true }, '', window.location.href)
+    }
+    setShowFilters(true)
   }
-  
-  const ITEMS_PER_PAGE = LIST_PAGE_SIZE
+  const closeFilters = (next?: ProductFilters, selectedPoint?: Point) => {
+    if (window.history.state?.vmProductDialog) {
+      pending.current = next ? { filters: next, point: selectedPoint } : null
+      window.history.back()
+    } else {
+      setShowFilters(false)
+      if (next) commit(next, searchQuery, selectedPoint)
+    }
+  }
+  useEffect(() => {
+    const onBack = (e: PopStateEvent) => {
+      setShowFilters(!!e.state?.vmProductDialog)
+      const update = pending.current
+      pending.current = null
+      if (update) commit(update.filters, searchQuery, update.point)
+    }
+    window.addEventListener('popstate', onBack)
+    return () => window.removeEventListener('popstate', onBack)
+  }, [commit, searchQuery])
 
   // Загружаем подкатегории мастера для рекомендаций «под ваши услуги»
   const [masterSubcategorySlugs, setMasterSubcategorySlugs] = useState<string[]>([])
@@ -267,79 +260,8 @@ function ProductsContent({
     }
   }, [user?.id])
 
-  // Город применяется только при закрытии модалки — во время ввода запросы не уходят
-  const applyCityAndCloseFilters = () => {
-    setCityFilter(cityFilterInput)
-    setShowFilters(false)
-  }
-
-  // При открытии модалки синхронизируем инпут и всегда показываем шаг «Выберите категорию»
-  useEffect(() => {
-    if (showFilters) {
-      setCityFilterInput(cityFilter)
-      setFilterStep('categories')
-    }
-  }, [showFilters]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Подсказки при вводе в поиске товаров: 1 категория/подкатегория + 3 товара (с категорией)
-  useEffect(() => {
-    const q = searchQuery.trim()
-    if (q.length < 2) {
-      setProductSuggestions([])
-      setShowProductSuggestions(false)
-      return
-    }
-    if (productAutocompleteAbortRef.current) productAutocompleteAbortRef.current.abort()
-    const ctrl = new AbortController()
-    productAutocompleteAbortRef.current = ctrl
-    setLoadingProductSuggestions(true)
-    const t = setTimeout(() => {
-      fetch(`/api/autocomplete?q=${encodeURIComponent(q)}&for=products`, { signal: ctrl.signal })
-        .then((r) => (r.ok ? r.json() : { suggestions: [] }))
-        .then((data) => {
-          if (ctrl.signal.aborted) return
-          setProductSuggestions(data.suggestions || [])
-          setShowProductSuggestions((data.suggestions?.length || 0) > 0)
-        })
-        .catch(() => {
-          if (!ctrl.signal.aborted) setProductSuggestions([])
-        })
-        .finally(() => {
-          if (!ctrl.signal.aborted) setLoadingProductSuggestions(false)
-        })
-    }, 300)
-    return () => {
-      clearTimeout(t)
-      ctrl.abort()
-    }
-  }, [searchQuery])
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (productSearchWrapperRef.current && !productSearchWrapperRef.current.contains(e.target as Node)) {
-        setShowProductSuggestions(false)
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [])
-
-  // Загружаем товары только когда модалка фильтра закрыта (чтобы выбор каталогов не обновлял страницу)
-  useEffect(() => {
-    if (showFilters) return
-    // SSR уже отдал первую страницу — не дублируем сразу при монтировании
-    if (ssrHydratedRef.current) {
-      ssrHydratedRef.current = false
-      return
-    }
-    setPage(1)
-    setProducts([])
-    setHasMore(true)
-    fetchProducts(1, true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, categoryId, subcategoryIds, cityFilter, showFilters, sortMode])
-
   const fetchCategories = async () => {
+    setCatalogState('loading')
     try {
       const { data: categoriesData, error: categoriesError } = await supabase
         .from('product_categories')
@@ -357,10 +279,12 @@ function ProductsContent({
       console.log('Loaded product categories:', categoriesData?.length || 0)
       setProductCategories((categoriesData as ProductCategory[]) || [])
       setProductSubcategories((subcategoriesData as ProductSubcategory[]) || [])
+      setCatalogState('ready')
     } catch (error) {
       console.error('Error fetching product categories:', error)
       setProductCategories([])
       setProductSubcategories([])
+      setCatalogState('error')
     }
   }
 
@@ -390,178 +314,66 @@ function ProductsContent({
     }
   }
 
-  const fetchProducts = async (pageNum: number = 1, reset: boolean = false) => {
-    try {
-      if (reset) {
-        setLoading(true)
-      } else {
-        setLoadingMore(true)
-      }
-
-      const from = (pageNum - 1) * ITEMS_PER_PAGE
-      const to = from + ITEMS_PER_PAGE - 1
-
-      // Фильтр по городу в БД: сначала id продавцов по city/store_address
-      let sellerIds: string[] | null = null
-      if (cityFilter && cityFilter.trim()) {
-        const q = cityFilter.trim()
-        const { data: sellerRows } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('role', 'seller')
-          .or(`city.ilike.%${q}%,store_address.ilike.%${q}%`)
-        sellerIds = (sellerRows || []).map((r: { id: string }) => r.id)
-        if (sellerIds.length === 0) {
-          if (reset) setProducts([])
-          setHasMore(false)
-          setLoading(false)
-          setLoadingMore(false)
-          return
-        }
-      }
-
-      let query = supabase
-        .from('products')
-        .select(`
-          *,
-          seller:profiles(id, full_name, avatar_url, city, phone),
-          category_ref:product_categories(id, name, section, slug),
-          subcategory_ref:product_subcategories(id, name, slug, category_id),
-          rating,
-          reviews_count
-        `, { count: 'exact' })
-        .eq('in_stock', true)
-
-      // Новые публикации продавцов — всегда выше старых (по умолчанию и как вторичный ключ при сортировке по цене)
-      if (sortMode === 'newest') {
-        query = query.order('created_at', { ascending: false })
-      } else if (sortMode === 'price_asc') {
-        query = query.order('price', { ascending: true }).order('created_at', { ascending: false })
-      } else {
-        query = query.order('price', { ascending: false }).order('created_at', { ascending: false })
-      }
-
-      query = query.range(from, to)
-
-      if (sellerIds && sellerIds.length > 0) {
-        query = query.in('seller_id', sellerIds)
-      }
-
-      if (subcategoryIds.length > 0) {
-        query = query.in('subcategory_id', subcategoryIds)
-      } else if (categoryId) {
-        query = query.eq('category_id', categoryId)
-      }
-
-      if (searchQuery) {
-        query = query.or(`name.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`)
-      }
-
-      const { data, error, count } = await query
-
-      if (error) throw error
-
-      const list = sanitizeProductsForGuest((data || []) as Product[], !!user)
-
-      if (reset) {
-        setProducts(list)
-        setTotalCount(count ?? list.length)
-      } else {
-        setProducts((prev) => [...prev, ...list])
-      }
-
-      setHasMore(list.length === ITEMS_PER_PAGE && (count || 0) > pageNum * ITEMS_PER_PAGE)
-    } catch (error) {
-      console.error('Error fetching products:', error)
-    } finally {
-      setLoading(false)
-      setLoadingMore(false)
-    }
-  }
-
-  const loadMore = () => {
-    if (!loadingMore && hasMore) {
-      const nextPage = page + 1
-      setPage(nextPage)
-      fetchProducts(nextPage, false)
-    }
-  }
-
   const chipCategories = productCategories.slice(0, 8)
+  const selectedCategory = productCategories.find(cat => cat.id === categoryId)
+  const tags: { text: string; next: ProductFilters }[] = []
+  if (categoryId) tags.push({ text: selectedCategory?.name || 'Категория', next: pickCategory(filters, '') })
+  for (const id of filters.subs) {
+    const sub = productSubcategories.find(s => s.id === id)
+    tags.push({ text: sub?.name || 'Подкатегория', next: toggleSub(filters, id) })
+  }
+  if (filters.city) tags.push({ text: filters.city, next: { ...filters, city: '' } })
+  if (filters.radius) tags.push({ text: filters.radius + ' км', next: { ...filters, radius: 0 } })
+  if (filters.min || filters.max) tags.push({
+    text: [filters.min && 'от ' + filters.min, filters.max && 'до ' + filters.max].filter(Boolean).join(' ') + ' ₽',
+    next: { ...filters, min: '', max: '' },
+  })
+  const filterCount = tags.length
+  const remember = useCatalogReturn(products.length, loading || loadingMore || !!(radius && !origin && !locationReady), hasMore, loadMore)
+  const typeQuery = (value: string) => {
+    setSearchQuery(value)
+    const url = new URL(window.location.href)
+    const term = productQuery(value)
+    if (term) url.searchParams.set('q', term)
+    else url.searchParams.delete('q')
+    if (url.protocol !== 'file:' && url.href !== location.href) window.history.replaceState(null, '', url.href)
+  }
+  const selectSuggestion = (item: SearchHit) => {
+    if (item.type === 'category') commit({ ...filters, category: item.id, subs: [] }, '')
+    if (item.type === 'subcategory' && item.category_id) {
+      commit({ ...filters, category: item.category_id, subs: [item.id] }, '')
+    }
+  }
 
   const gridSkeleton = loading && products.length === 0
 
   return (
-    <div className="min-h-screen bg-[#f2f2f7] max-w-lg mx-auto w-full pb-24">
+    <div onClickCapture={remember} className="min-h-screen bg-[#f2f2f7] max-w-lg mx-auto w-full pb-24">
       <Navbar />
 
       {/* Шапка каталога */}
       <div className="bg-white px-3.5 pt-2.5 pb-2.5 border-b border-[#f0f0f0]">
         <div className="flex gap-2 mb-2.5">
-          <div className="relative flex-1 min-w-0" ref={productSearchWrapperRef}>
-            <div className="flex items-center gap-1.5 bg-[#f5f5f7] rounded-xl px-3 py-2 border border-[#ececec]">
-              <Search className="text-brand-accent flex-shrink-0" size={16} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() =>
-                  searchQuery.trim().length >= 2 &&
-                  productSuggestions.length > 0 &&
-                  setShowProductSuggestions(true)
-                }
-                placeholder="Поиск товаров..."
-                className="flex-1 bg-transparent text-xs text-[#111] placeholder:text-[#bbb] outline-none min-w-0"
-                autoComplete="off"
-              />
-            </div>
-            {showProductSuggestions && productSuggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white rounded-lg border border-[#f0f0f0] shadow-md overflow-hidden">
-                {loadingProductSuggestions ? (
-                  <div className="px-3 py-2 text-xs text-[#888]">Загрузка…</div>
-                ) : (
-                  <ul className="py-0.5 max-h-[220px] overflow-y-auto">
-                    {productSuggestions.map((item) => (
-                      <li key={`${item.type}-${item.id}`}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSearchQuery(item.name)
-                            setShowProductSuggestions(false)
-                            setProductSuggestions([])
-                          }}
-                          className="w-full text-left px-3 py-1.5 hover:bg-[#f5f5f7] text-xs text-[#111]"
-                        >
-                          {item.name}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-          </div>
+          <ProductSearch value={searchQuery} change={typeQuery} pick={selectSuggestion}
+            categories={productCategories} subs={productSubcategories} products={products} />
           <button
             type="button"
-            onClick={() => {
-              const next = !showFilters
-              setShowFilters(next)
-              if (next) setFilterStep('categories')
-            }}
-            className="flex-shrink-0 bg-[#f5f5f7] border border-[#ececec] rounded-[10px] px-2.5 py-2 text-slate-500"
+            onClick={openFilters}
+            className="pf-open"
             aria-label="Фильтры"
+            aria-haspopup="dialog"
+            aria-expanded={showFilters}
           >
-            <SlidersHorizontal size={18} />
+            <SlidersHorizontal size={17} />
+            Фильтры
+            {filterCount > 0 && <b>{filterCount}</b>}
           </button>
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
           <button
             type="button"
-            onClick={() => {
-              setCategoryId('')
-              setSubcategoryIds([])
-            }}
+            onClick={() => commit(pickCategory(filters, ''), searchQuery)}
             className={`flex-shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-medium border whitespace-nowrap ${
               !categoryId
                 ? 'bg-[#fff1f2] border-brand-accent text-brand-accent font-bold'
@@ -572,33 +384,35 @@ function ProductsContent({
             Все
           </button>
           {chipCategories.map((cat) => {
-            const CatIcon = getProductCategoryIcon(cat.slug, cat.name)
             const isSelected = categoryId === cat.id
             return (
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => {
-                  setCategoryId(cat.id)
-                  setSubcategoryIds([])
-                }}
+                onClick={() => commit({ ...filters, category: cat.id, subs: [] }, searchQuery)}
                 className={`flex-shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-medium border whitespace-nowrap ${
                   isSelected
                     ? 'bg-[#fff1f2] border-brand-accent text-brand-accent font-bold'
                     : 'bg-[#f5f5f7] border-[#eee] text-[#555]'
                 }`}
               >
-                <CatIcon size={16} className={isSelected ? 'text-brand-accent' : 'text-slate-500'} aria-hidden />
+                <ProductFilterIcon category={cat} size={16} className={isSelected ? 'text-brand-accent' : 'text-slate-500'} />
                 {cat.name}
               </button>
             )
           })}
         </div>
+        {!!tags.length && <div className="pf-applied">
+          {tags.map(({text, next}, i) => <button type="button" className="pf-tag" key={i}
+            aria-label={'Убрать ' + text} onClick={() => commit(next, searchQuery)}>
+            <span>{text}</span><X size={14} /></button>)}
+          <button className="pf-link" onClick={() => commit(clearProductFilters(), searchQuery)}>Сбросить</button>
+        </div>}
       </div>
 
       <CompactPageBanner page="products" buttonLabel="Смотреть" initialBanners={initialBanners} />
 
-      <RadiusSetupBanner visible={radiusReady && !radiusConfigured} onSetup={() => setShowRadiusModal(true)} />
+      <RadiusSetupBanner visible={radiusReady && !radius && applied.radius == null} onSetup={openFilters} />
 
       {(stories.length > 0 ||
         (!!user && (user.role === 'master' || user.role === 'seller'))) && (
@@ -612,36 +426,18 @@ function ProductsContent({
         </div>
       )}
 
-      <div className="flex items-center gap-2 px-3.5 py-2">
-        <button
-          type="button"
-          onClick={() => setShowRadiusModal(true)}
-          className="flex items-center gap-1 bg-white border border-[#e5e5ea] rounded-full px-2.5 py-1 text-[10px] text-[#8e8e93] font-medium active:scale-95 transition-transform"
-        >
-          <MapPin size={12} className="shrink-0 text-brand-accent" aria-hidden />
-          <strong className="text-[#1c1c1e] font-bold">
-            {radiusConfigured && userRadiusKm != null ? `${userRadiusKm} км` : 'Все'}
-          </strong>
-          <ChevronDown size={12} className="text-slate-500" aria-hidden />
+      {!!radius && !origin && <button type="button" className="pf-location" onClick={openFilters}>
+        {locationReady ? 'Радиус не применён. Выберите точку на карте' : 'Определяем местоположение…'}
+      </button>}
+      <div className="pf-bar">
+        <button type="button" onClick={openFilters}>
+          <MapPin size={15} />{filters.radius ? filters.radius + ' км' : 'Радиус'}
         </button>
-        <div className="flex items-center gap-1 bg-white border border-[#e5e5ea] rounded-full px-2.5 py-1 text-[10px] text-[#8e8e93] font-medium">
-          Найдено: <strong className="text-[#1c1c1e] font-bold">{totalCount || products.length}</strong>
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            setSortMode((m) =>
-              m === 'newest' ? 'price_asc' : m === 'price_asc' ? 'price_desc' : 'newest'
-            )
-          }
-          className="ml-auto text-[10px] text-brand-accent font-bold"
-        >
-          {sortMode === 'newest'
-            ? 'Сначала новые'
-            : sortMode === 'price_asc'
-              ? 'По цене ↑'
-              : 'По цене ↓'}
-        </button>
+        <span aria-live="polite">Найдено <strong>{totalCount ?? '…'}</strong></span>
+        <select aria-label="Сортировка товаров" value={sortMode}
+          onChange={e => commit({ ...filters, sort: e.target.value as ProductSort }, searchQuery)}>
+          {Object.entries(productSorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
       </div>
 
       <ProductsScrollerSection
@@ -650,7 +446,7 @@ function ProductsContent({
         labelVariant="blue"
         lat={nearbyCenter?.lat ?? userLat}
         lng={nearbyCenter?.lng ?? userLng}
-        radiusKm={nearbyCenter?.radiusKm ?? userRadiusKm}
+        radiusKm={userRadiusKm ?? 0}
         q={searchQuery || undefined}
         categorySlugs={
           !nearbyCenter && isMasterWithCategories
@@ -681,17 +477,26 @@ function ProductsContent({
           </div>
         </div>
       ) : products.length === 0 ? (
-        <div className="text-center py-12 text-[#888] text-sm px-4">Товары не найдены</div>
+        <div className="pf-empty">
+          <strong>{failed ? 'Не удалось загрузить товары' : 'Товары не найдены'}</strong>
+          {failed ? <button onClick={loadMore}>Повторить загрузку</button> : <>
+            <button onClick={openFilters}>Изменить фильтры</button>
+            {!!filterCount && <button onClick={() => commit(clearProductFilters(), searchQuery)}>Сбросить фильтры</button>}
+            {!!searchQuery && <button onClick={() => commit(filters, '')}>Очистить поиск</button>}
+          </>}
+        </div>
       ) : (
         <>
           <div className="text-[11px] font-bold text-[#1c1c1e] px-3.5 pt-2.5 pb-1.5 bg-white">
-            Все товары · {totalCount || products.length}
+            {filterCount || searchQuery ? 'Результаты' : 'Все товары'} · {totalCount}
           </div>
           <div className="grid grid-cols-2 gap-2 px-3.5 py-2.5">
             {products.map((product) => (
               <ProductGridCardCompact key={product.id} product={product} />
             ))}
           </div>
+          {failed && <div className="pf-empty" role="alert">Не удалось загрузить следующую страницу.
+            <button onClick={loadMore}>Повторить</button></div>}
           {hasMore && (
             <div className="px-3.5 pb-3">
               <button
@@ -702,7 +507,7 @@ function ProductsContent({
               >
                 {loadingMore
                   ? 'Загрузка…'
-                  : `Показать ещё товары (${Math.max(0, (totalCount || products.length) - products.length)} осталось)`}
+                  : `Показать ещё товары (${Math.max(0, (totalCount ?? products.length) - products.length)} осталось)`}
               </button>
             </div>
           )}
@@ -719,183 +524,23 @@ function ProductsContent({
         href="/search"
         lat={nearbyCenter?.lat ?? userLat}
         lng={nearbyCenter?.lng ?? userLng}
-        radiusKm={nearbyCenter?.radiusKm ?? userRadiusKm}
+        radiusKm={userRadiusKm ?? 0}
         city={user?.city || cityFilter || undefined}
         showRadius={false}
       />
 
       <div className="h-2 bg-[#f2f2f7]" aria-hidden />
 
-      {/* Модалка фильтров */}
-        {showFilters && (
-          <div 
-            className="fixed inset-0 z-50 bg-black/40"
-            onClick={() => setShowFilters(false)}
-          >
-            <div 
-              className="absolute inset-0 bottom-16 bg-white flex flex-col rounded-t-2xl overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between px-4 py-3 border-b border-border-light">
-                <button
-                  onClick={() => setShowFilters(false)}
-                  className="text-slate-500 hover:text-graphite-secondary w-8 h-8 flex items-center justify-center"
-                  aria-label="Закрыть"
-                >
-                  <X size={22} />
-                </button>
-                <div className="text-base font-semibold text-graphite-secondary">
-                  {filterStep === 'categories' ? 'Выберите категорию' : 'Выберите каталог'}
-                </div>
-                <button
-                  onClick={() => {
-                    setCategoryId('')
-                    setSubcategoryIds([])
-                    setCityFilter('')
-                    setCityFilterInput('')
-                    setFilterStep('categories')
-                  }}
-                  className="text-xs text-text-secondary hover:text-graphite-secondary font-medium"
-                >
-                  Сбросить
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-4 py-4">
-                {/* Город продавца — внутри модалки */}
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-graphite-secondary mb-2">Город продавца</label>
-                  <input
-                    type="text"
-                    value={cityFilterInput}
-                    onChange={(e) => setCityFilterInput(e.target.value)}
-                    placeholder="Введите город"
-                    className="input w-full h-10 text-sm"
-                  />
-                </div>
-
-                {filterStep === 'categories' && (
-                  <div className="space-y-4">
-                      {PRODUCT_CATEGORY_SECTIONS.map((section) => {
-                        const categories = productCategories.filter((cat) => cat.section === section.id)
-                        if (categories.length === 0) return null
-                        return (
-                          <div key={section.id} className="mb-6">
-                            <div className="text-sm font-bold text-graphite-secondary mb-3 uppercase tracking-wide">
-                              {section.label}
-                            </div>
-                            <div className="grid grid-cols-3 gap-1">
-                              {categories.map((cat) => {
-                                const Icon = getProductCategoryIcon(cat.slug, cat.name)
-                                const showImage = !categoryImageFailed.has(cat.id)
-                                const hasImage = cat.image_url && showImage
-                                const imgSize = 88
-                                return (
-                                  <button
-                                    key={cat.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setCategoryId(cat.id)
-                                      setSubcategoryIds([])
-                                      setFilterStep('subcategories')
-                                    }}
-                                    className={`flex flex-col overflow-hidden rounded-xl border transition-all ${
-                                      categoryId === cat.id
-                                        ? 'border-brand-accent bg-brand-accent/5 text-brand-accent'
-                                        : 'border-border-light text-graphite-secondary hover:border-brand-accent/30 hover:bg-bg-secondary'
-                                    }`}
-                                  >
-                                    <div className="w-full aspect-square flex-shrink-0 bg-bg-secondary flex items-center justify-center">
-                                      {hasImage ? (
-                                        <img
-                                          src={cat.image_url!}
-                                          alt=""
-                                          width={imgSize * 2}
-                                          height={imgSize * 2}
-                                          loading="lazy"
-                                          decoding="async"
-                                          className="w-full h-full object-cover"
-                                          onError={() => markCategoryImageFailed(cat.id)}
-                                        />
-                                      ) : (
-                                        <Icon size={32} strokeWidth={1.5} className="text-slate-400" />
-                                      )}
-                                    </div>
-                                    <span className="text-sm font-medium text-center leading-tight line-clamp-2 px-1 py-2 block">
-                                      {cat.name}
-                                    </span>
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                )}
-
-                {filterStep === 'subcategories' && (
-                  <div className="space-y-4">
-                    <button
-                      type="button"
-                      onClick={() => setFilterStep('categories')}
-                      className="flex items-center gap-2 text-sm text-text-secondary hover:text-graphite-secondary font-medium mb-2"
-                    >
-                      ← Назад к категориям
-                    </button>
-                    {categoryId && (() => {
-                      const selectedCat = productCategories.find((c) => c.id === categoryId)
-                      if (!selectedCat) return null
-                      return (
-                        <div className="p-3 bg-bg-secondary rounded-lg mb-4">
-                          <span className="text-sm font-semibold text-graphite-secondary">{selectedCat.name}</span>
-                        </div>
-                      )
-                    })()}
-                    <div className="text-xs font-semibold text-text-secondary mb-2 uppercase tracking-wide">
-                      Каталоги
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      {productSubcategories
-                        .filter((sub) => sub.category_id === categoryId)
-                        .map((sub) => (
-                          <button
-                            key={sub.id}
-                            type="button"
-                            onClick={() => {
-                              setSubcategoryIds((prev) =>
-                                prev.includes(sub.id) ? prev.filter((id) => id !== sub.id) : [...prev, sub.id]
-                              )
-                            }}
-                            className={`border rounded-xl p-3 text-left text-sm transition-all ${
-                              subcategoryIds.includes(sub.id)
-                                ? 'border-brand-accent bg-brand-accent/5 text-brand-accent font-medium'
-                                : 'border-border-light text-graphite-secondary hover:border-brand-accent/30 hover:bg-bg-secondary'
-                            }`}
-                          >
-                            {sub.name}
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Кнопка «Применить фильтр» только после перехода в категорию и шага выбора каталога */}
-              {filterStep === 'subcategories' && (
-                <div className="p-4 border-t border-border-light bg-white flex-shrink-0">
-                  <button
-                    type="button"
-                    onClick={applyCityAndCloseFilters}
-                    className="btn btn-primary w-full h-12 text-base font-semibold"
-                  >
-                    Применить фильтр
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+      {showFilters && <ProductFilterSheet
+        applied={{ ...filters, radius: radius ?? 0 }}
+        center={origin}
+        query={searchQuery}
+        categories={productCategories}
+        subs={productSubcategories}
+        catalogState={catalogState}
+        retry={fetchCategories}
+        close={closeFilters}
+      />}
 
       {/* Stores Map Modal */}
       {showStoresMap && (
@@ -934,23 +579,6 @@ function ProductsContent({
         type="product"
       />
 
-      <RadiusPickerModal
-        isOpen={showRadiusModal}
-        currentRadiusKm={nearbyCenter?.radiusKm ?? userRadiusKm ?? 50}
-        lat={nearbyCenter?.lat ?? userLat}
-        lng={nearbyCenter?.lng ?? userLng}
-        city={user?.city}
-        resultsCount={totalCount || products.length}
-        resultsUnit="товаров"
-        onSelect={(km, origin) => {
-          setRadiusKm(km)
-          if (origin) {
-            setOrigin(origin.lat, origin.lng)
-            setNearbyViewLocation({ lat: origin.lat, lng: origin.lng })
-          }
-        }}
-        onClose={() => setShowRadiusModal(false)}
-      />
     </div>
   )
 }

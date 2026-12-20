@@ -1,0 +1,100 @@
+/* Только /search. Истории остаются между баннером и настройкой радиуса. */
+.vm-stories {
+  background: #fff;
+  border-bottom: 1px solid #ebebef;
+}
+.vm-story-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+  padding: 11px 12px 9px;
+}
+.vm-story-strip > button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  flex: 0 0 65px;
+  min-width: 0;
+  gap: 6px;
+  scroll-snap-align: start;
+  border-radius: 10px;
+}
+.vm-story-ring {
+  display: grid;
+  position: relative;
+  flex: none;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  padding: 2px;
+  background: #dfe1e7;
+}
+.vm-story-new { background: var(--brand-accent); }
+.vm-story-photo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #485164;
+  font-size: 15px;
+  font-weight: 700;
+  background: #eef0f4;
+  border: 2px solid white;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.vm-story-photo img { width: 100%; height: 100%; object-fit: cover; }
+.vm-story-plus, .vm-story-play {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--brand-accent);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.vm-story-play { background: #303640; }
+.vm-story-add .vm-story-ring { background: transparent; padding: 0; }
+.vm-story-label {
+  width: 65px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 15px;
+  color: #444b5b;
+}
+.vm-story-add .vm-story-label { color: var(--brand-accent-hover); font-weight: 600; }
+.vm-story-solo .vm-story-add {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  text-align: left;
+}
+.vm-story-solo .vm-story-ring { width: 48px; height: 48px; }
+.vm-story-solo .vm-story-plus { width: 20px; height: 20px; }
+.vm-story-prompt { display: grid; gap: 3px; font-size: 12px; line-height: 1.3; color: #606573; }
+.vm-story-prompt strong { font-size: 14px; color: #171923; }
+.vm-story-action {
+  margin-left: auto;
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-accent-hover);
+  background: #fff0ef;
+}
+.vm-story-info { padding: 6px 14px; color: #535968; font-size: 13px; }
+.vm-story-info button { min-height: 44px; padding: 0 8px; font-weight: 600; color: var(--brand-accent); }
+.vm-story-dialog { border: 0; padding: 0; background: transparent; color: inherit; }
+.vm-story-dialog::backdrop { background: transparent; }

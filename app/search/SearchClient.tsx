@@ -24,12 +24,12 @@ import { MasterListCard, MasterListCardSkeleton } from '@/components/MasterListC
 import dynamic from 'next/dynamic'
 import { fetchMastersPage, LIST_PAGE_SIZE, type MasterScrollerItem } from '@/lib/scrollerApi'
 import { useUserLocation } from '@/hooks/useUserLocation'
-import { Story } from '@/lib/supabase'
 import type { AdBanner } from '@/lib/supabase'
-import StoriesCircle from '@/components/StoriesCircle'
+import SearchStories from '@/components/search/SearchStories'
 import RadiusSetupBanner from '@/components/RadiusSetupBanner'
 import { getProductCategoriesForSpecializations, getProductCategoriesForMasterSubcategorySlugs, getProductCategoriesForCategorySlugs } from '@/lib/specialization-product-mapping'
 import { trackFunnel } from '@/lib/track-funnel'
+import { getSelectedServices } from '@/lib/master-card'
 import { PROBLEM_EXAMPLES } from '@/lib/problem-query'
 import type { SearchDomain } from '@/lib/search-intent'
 
@@ -106,7 +106,7 @@ function SearchContent({
   const [listError, setListError] = useState<string | null>(null)
   const [readyToSearch, setReadyToSearch] = useState(() => !!(initialMasters && initialMasters.length > 0))
   const ssrHydratedRef = useRef(!!(initialMasters && initialMasters.length > 0))
-  const [cityFilter, setCityFilter] = useState<string>('')
+  const [cityFilter, setCityFilter] = useState<string>(() => searchParams.get('city') || '')
   const [citySuggestions, setCitySuggestions] = useState<CitySuggestion[]>([])
   const [showCitySuggestions, setShowCitySuggestions] = useState(false)
   const [loadingCitySuggestions, setLoadingCitySuggestions] = useState(false)
@@ -121,7 +121,7 @@ function SearchContent({
     const d = searchParams.get('domain')
     return d === 'home' || d === 'auto' || d === 'yard' ? d : ''
   })
-  const [selectedServiceLabel, setSelectedServiceLabel] = useState('')
+  const [selectedServiceLabel, setSelectedServiceLabel] = useState<'' | { id: string; name: string }>('')
   const [clarifyNeeded, setClarifyNeeded] = useState(false)
   const [conflictNeeded, setConflictNeeded] = useState(false)
   const [emptyReason, setEmptyReason] = useState<'clarify' | 'no_masters' | 'no_match' | null>(null)
@@ -134,9 +134,6 @@ function SearchContent({
   const [draftCity, setDraftCity] = useState('')
   const [filterServiceQuery, setFilterServiceQuery] = useState('')
   const [categoriesForFilter, setCategoriesForFilter] = useState<Array<{ id: string; name: string; slug: string; image_url?: string | null; masters_count?: number }>>([])
-  const [stories, setStories] = useState<Story[]>([])
-  const [storiesLoading, setStoriesLoading] = useState(false)
-
   const searchParamsKey = searchParams.toString()
   const hasCoords = lat != null && lng != null
   const activeCity = cityFilter.trim()
@@ -344,23 +341,29 @@ function SearchContent({
 
   // Убираем редирект для неавторизованных - они могут видеть карточки мастеров
 
-  // Загружаем дерево категорий и список категорий с количеством мастеров при открытии модалки
+  // Прямой переход по ссылке с услугой тоже требует названия из каталога.
+  const needsFilterTree = !showFiltersModal && !tree.length && !!(selectedSubcategory || selectedServiceIds.length)
   useEffect(() => {
-    if (!showFiltersModal) return
+    if (!showFiltersModal && !needsFilterTree) return
+    const controller = new AbortController()
     const fetchReference = async () => {
       try {
         const [treeRes, countsRes] = await Promise.all([
-          fetch('/api/master-categories/tree').then((r) => r.json().catch(() => ({}))),
-          fetch('/api/master-categories/with-counts').then((r) => r.json().catch(() => ({}))),
+          fetch('/api/master-categories/tree', { signal: controller.signal }).then((r) => r.json().catch(() => ({}))),
+          showFiltersModal
+            ? fetch('/api/master-categories/with-counts', { signal: controller.signal }).then((r) => r.json().catch(() => ({})))
+            : null,
         ])
-        setTree((treeRes?.tree || []) as typeof tree)
-        setCategoriesForFilter((countsRes?.categories || []) as Array<{ id: string; name: string; slug: string; image_url?: string | null; masters_count?: number }>)
+        if (controller.signal.aborted) return
+        if (Array.isArray(treeRes?.tree)) setTree(treeRes.tree)
+        if (Array.isArray(countsRes?.categories)) setCategoriesForFilter(countsRes.categories)
       } catch (error) {
-        console.error('Error fetching reference data:', error)
+        if (!controller.signal.aborted) console.error('Error fetching reference data:', error)
       }
     }
-    fetchReference()
-  }, [showFiltersModal])
+    void fetchReference()
+    return () => controller.abort()
+  }, [showFiltersModal, needsFilterTree])
 
   useEffect(() => {
     fetch('/api/master-categories/with-counts')
@@ -438,38 +441,6 @@ function SearchContent({
     void loadList(1, true)
   }, [showFiltersModal, readyToSearch, loadList, hasCoords, query])
 
-  useEffect(() => {
-    const t = setTimeout(() => fetchStories(), 800)
-    return () => clearTimeout(t)
-  }, [user?.id])
-
-  const fetchStories = async () => {
-    try {
-      console.log('fetchStories called')
-      setStoriesLoading(true)
-      const params = new URLSearchParams({
-        page: 'search',
-        ...(user?.id && { currentUserId: user.id }),
-      })
-      console.log('Fetching stories with params:', params.toString())
-      const response = await fetch(`/api/stories?${params.toString()}`)
-      console.log('Response status:', response.status)
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}))
-        console.error('API error:', errorData)
-        throw new Error(errorData.error || 'Failed to fetch stories')
-      }
-      const data = await response.json()
-      console.log('Stories fetched:', data.stories?.length || 0, 'stories', data.stories)
-      setStories(data.stories || [])
-    } catch (error) {
-      console.error('Error fetching stories:', error)
-      setStories([])
-    } finally {
-      setStoriesLoading(false)
-    }
-  }
-
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
     setShowSearchSuggestions(false)
@@ -490,7 +461,7 @@ function SearchContent({
     setSelectedCategory(item.category_id || '')
     setSelectedSubcategory(item.subcategory_id || '')
     setSelectedServiceIds(item.service_id ? [item.service_id] : [])
-    setSelectedServiceLabel(item.label || item.name)
+    setSelectedServiceLabel(item.service_id ? { id: item.service_id, name: item.name } : '')
     if (item.domain === 'home' || item.domain === 'auto' || item.domain === 'yard') {
       setSelectedDomain(item.domain)
     }
@@ -533,6 +504,15 @@ function SearchContent({
   const draftCategoryNode = tree.find((c) => c.id === draftCategory)
   const subcategoriesForFilter = draftCategoryNode?.subcategories || []
   const selectedSubcategoryNode = tree.flatMap((c) => c.subcategories).find((s) => s.id === selectedSubcategory)
+  const selectedServices = useMemo(() => getSelectedServices(tree, selectedServiceIds), [tree, selectedServiceIds])
+  const serviceLabel = selectedServices.map((service) => service.name).join(' · ') || (
+    selectedServiceIds.length === 1 && selectedServiceLabel && selectedServiceLabel.id === selectedServiceIds[0]
+      ? selectedServiceLabel.name
+      : ''
+  )
+  const branchLabel = selectedSubcategoryNode?.name || selectedCategoryNode?.name ||
+    categoriesForFilter.find((c) => c.id === selectedCategory)?.name
+  const isFiltered = !!(query.trim() || hasActiveFilters || selectedDomain)
   const draftSubcategoryNode = subcategoriesForFilter.find((s) => s.id === draftSubcategory)
   const servicesForFilter = draftSubcategoryNode?.services || []
   const filterServiceHits = useMemo(() => {
@@ -601,19 +581,39 @@ function SearchContent({
 
       {/* Шапка поиска */}
       <div className="bg-white px-3.5 pt-2.5 pb-2.5 border-b border-[#f0f0f0]">
-        <p className="text-[11px] font-semibold text-[#888] mb-1.5 pl-8">Какая проблема</p>
-        <form onSubmit={handleSearch} className="flex items-center gap-2 mb-2">
+        <div className="flex items-center gap-1 mb-2">
           <button
             type="button"
             onClick={() => router.push('/')}
-            className="text-brand-accent flex-shrink-0 p-0.5"
+            className="grid place-items-center w-11 h-11 -ml-2 rounded-full text-[#191b21] hover:bg-[#f5f5f7]"
             aria-label="Назад"
           >
             <ArrowLeft size={22} />
           </button>
+          <h1 className="text-[22px] font-bold tracking-tight text-[#191b21]">Мастера</h1>
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                setSelectedCategory('')
+                setSelectedSubcategory('')
+                setSelectedServiceIds([])
+                setSelectedServiceLabel('')
+                setSelectedDomain('')
+                setCityFilter('')
+                boundQueryRef.current = ''
+              }}
+              className="ml-auto min-h-11 px-1 text-[13px] text-brand-accent font-semibold"
+            >
+              Очистить всё
+            </button>
+          )}
+        </div>
+        <form onSubmit={handleSearch} role="search" className="flex items-center gap-2 mb-2.5">
           <div className="relative flex-1 min-w-0" ref={searchInputWrapperRef}>
-            <div className="flex items-center gap-1.5 bg-[#f5f5f7] rounded-xl px-3 py-2 border border-[#ececec]">
-              <Search className="text-brand-accent flex-shrink-0" size={16} />
+            <div className="flex min-h-12 items-center gap-2 bg-[#f5f5f7] rounded-xl px-3 py-2 border border-[#e5e5ea] focus-within:border-brand-accent">
+              <Search className="text-slate-500 flex-shrink-0" size={19} aria-hidden />
               <input
                 type="text"
                 value={query}
@@ -647,8 +647,10 @@ function SearchContent({
                     setShowSearchSuggestions(false)
                   }
                 }}
-                placeholder="Например: течёт кран"
-                className="flex-1 bg-transparent text-xs text-[#111] placeholder:text-[#bbb] outline-none min-w-0"
+                aria-label="Поиск мастеров по услуге или проблеме"
+                placeholder="Поиск услуг"
+                enterKeyHint="search"
+                className="flex-1 bg-transparent text-base text-[#111] placeholder:text-[#666c78] placeholder:text-sm outline-none min-w-0"
                 autoComplete="off"
                 role="combobox"
                 aria-expanded={showSearchSuggestions}
@@ -667,7 +669,7 @@ function SearchContent({
                         <button
                           type="button"
                           onClick={() => applySuggestion(item)}
-                          className={`w-full text-left px-3 py-1.5 hover:bg-[#f5f5f7] ${
+                          className={`w-full text-left px-3 py-2 min-h-11 hover:bg-[#f5f5f7] ${
                             suggestionIndex === index ? 'bg-[#f5f5f7]' : ''
                           }`}
                         >
@@ -676,8 +678,8 @@ function SearchContent({
                               <FilterIcon path={iconPathFromSuggestion(item)} size={16} className="text-slate-500 mt-0.5" />
                             )}
                             <span className="min-w-0">
-                              <span className="block text-xs text-[#111]">{item.name}</span>
-                              <span className="block text-[10px] text-[#888]">{item.path || item.label || item.category_name || ''}</span>
+                              <span className="block text-sm font-medium text-[#111]">{item.name}</span>
+                              <span className="block text-xs text-slate-600">{item.path || item.label || item.category_name || ''}</span>
                             </span>
                           </span>
                         </button>
@@ -691,67 +693,54 @@ function SearchContent({
           <button
             type="button"
             onClick={openFilters}
-            className={`flex-shrink-0 inline-flex items-center gap-1 rounded-[10px] px-2.5 py-2 text-[11px] font-semibold border ${
+            className={`flex-shrink-0 inline-flex min-h-12 items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] font-semibold border ${
               hasActiveFilters
                 ? 'bg-[#fff1f2] border-brand-accent text-brand-accent'
-                : 'bg-[#f5f5f7] border-[#ececec] text-slate-500'
+                : 'bg-white border-[#dedee5] text-[#272934]'
             }`}
           >
-            <SlidersHorizontal size={16} aria-hidden />
-            Фильтр{hasActiveFilters ? ' •' : ''}
+            <SlidersHorizontal size={17} aria-hidden />
+            Фильтр{hasActiveFilters && <span className="sr-only"> применён</span>}
           </button>
         </form>
 
-        {selectedServiceIds.length > 0 && (
-          <div className="flex items-center gap-2 mb-2 pl-8">
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1f2] border border-brand-accent px-2.5 py-1 text-[10px] text-brand-accent font-medium">
-              <FilterIcon
-                path={[
-                  selectedCategoryNode?.name || '',
-                  selectedSubcategoryNode?.name || '',
-                  selectedServiceLabel || '',
-                ].filter(Boolean)}
-                size={14}
-              />
-              {selectedServiceLabel || 'Выбранная услуга'}
-              <button type="button" onClick={clearSelectedService} aria-label="Удалить выбранную услугу">
-                <X size={12} />
-              </button>
+        {selectedServiceIds.length > 0 ? (
+          <div className="flex items-center gap-2 mb-2 rounded-xl pl-3 bg-[#fff3f2] text-brand-accent">
+            <FilterIcon
+              path={selectedServices[0]?.path || [
+                selectedCategoryNode?.name || '',
+                selectedSubcategoryNode?.name || '',
+                serviceLabel,
+              ].filter(Boolean)}
+              size={17}
+              className="shrink-0"
+            />
+            <span className="flex-1 min-w-0 py-2 text-[13px] font-semibold [overflow-wrap:anywhere]">
+              {serviceLabel || (selectedServiceIds.length === 1 ? 'Выбрана услуга' : `Выбрано услуг: ${selectedServiceIds.length}`)}
             </span>
-          </div>
-        )}
-
-        {(query.trim() || hasActiveFilters || selectedDomain) && (
-          <div className="flex justify-end mb-1">
             <button
               type="button"
-              onClick={() => {
-                setQuery('')
-                setSelectedCategory('')
-                setSelectedSubcategory('')
-                setSelectedServiceIds([])
-                setSelectedServiceLabel('')
-                setSelectedDomain('')
-                setCityFilter('')
-                boundQueryRef.current = ''
-              }}
-              className="text-[10px] text-[#888] underline"
+              onClick={clearSelectedService}
+              className="grid place-items-center w-11 h-11 shrink-0 rounded-xl"
+              aria-label="Сбросить выбор услуг и подкатегории"
             >
-              Очистить всё
+              <X size={18} />
             </button>
           </div>
-        )}
+        ) : branchLabel ? (
+          <p className="mb-2 text-[13px] font-semibold text-brand-accent [overflow-wrap:anywhere]">{branchLabel}</p>
+        ) : null}
 
         {(clarifyNeeded || conflictNeeded) && (
-          <div className="mb-2 pl-8">
-            <p className="text-[11px] font-semibold text-[#111] mb-1.5">
+          <div className="mb-2">
+            <p className="text-[14px] font-semibold text-[#111] mb-1.5">
               {conflictNeeded ? 'Запрос и фильтр указывают на разные объекты. Измените фильтр или уточните место.' : 'Где нужен мастер?'}
             </p>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedDomain('home')}
-                className={`rounded-full px-3 py-1.5 text-[10px] font-medium border ${
+                className={`rounded-full px-3 py-2 min-h-11 text-[13px] font-medium border ${
                   selectedDomain === 'home' ? 'bg-[#fff1f2] border-brand-accent text-brand-accent' : 'bg-white border-[#eee] text-[#555]'
                 }`}
               >
@@ -760,7 +749,7 @@ function SearchContent({
               <button
                 type="button"
                 onClick={() => setSelectedDomain('auto')}
-                className={`rounded-full px-3 py-1.5 text-[10px] font-medium border ${
+                className={`rounded-full px-3 py-2 min-h-11 text-[13px] font-medium border ${
                   selectedDomain === 'auto' ? 'bg-[#fff1f2] border-brand-accent text-brand-accent' : 'bg-white border-[#eee] text-[#555]'
                 }`}
               >
@@ -852,42 +841,43 @@ function SearchContent({
 
       <CompactPageBanner page="search" initialBanners={initialBanners} />
 
+      <SearchStories key={user?.id || 'guest'} user={user} />
+
       <RadiusSetupBanner visible={radiusReady && !radiusConfigured} onSetup={() => setShowRadiusModal(true)} />
 
-      {(stories.length > 0 ||
-        (!!user && (user.role === 'master' || user.role === 'seller'))) && (
-        <div className="bg-white border-b border-[#efefef] px-3 py-2.5">
-          <StoriesCircle
-            stories={stories}
-            currentUser={user}
-            showCreateButton
-            onStoryCreated={fetchStories}
-          />
-        </div>
-      )}
-
       {/* Stat bar */}
-      <div className="flex items-center gap-2 px-3.5 py-2">
+      <div className="flex flex-wrap items-center gap-2 px-3.5 py-2">
         {activeCity ? (
-          <div className="flex items-center gap-1 bg-white border border-[#e5e5ea] rounded-full px-2.5 py-1 text-[10px] text-[#8e8e93] font-medium max-w-[45%]">
-            <MapPin size={12} className="shrink-0 text-brand-accent" />
+          <div className="flex items-center gap-1 bg-white border border-[#e5e5ea] rounded-full px-2.5 py-1.5 text-xs text-slate-600 font-medium max-w-[45%]">
+            <MapPin size={14} className="shrink-0 text-brand-accent" />
             <strong className="text-[#1c1c1e] font-bold truncate">{activeCity}</strong>
           </div>
         ) : (
           <button
             type="button"
             onClick={() => setShowRadiusModal(true)}
-            className="flex items-center gap-1 bg-white border border-[#e5e5ea] rounded-full px-2.5 py-1 text-[10px] text-[#8e8e93] font-medium active:scale-95 transition-transform"
+            aria-label={radiusConfigured && radiusKm != null ? `Радиус поиска ${radiusKm} км` : 'Радиус поиска без ограничений'}
+            className="flex items-center gap-1 bg-white border border-[#e5e5ea] rounded-full px-2.5 py-1.5 min-h-11 text-xs text-slate-600 font-medium active:scale-95 transition-transform"
           >
-            <MapPin size={12} className="shrink-0 text-brand-accent" aria-hidden />
+            <MapPin size={14} className="shrink-0 text-brand-accent" aria-hidden />
             <strong className="text-[#1c1c1e] font-bold">{radiusConfigured && radiusKm != null ? `${radiusKm} км` : 'Все'}</strong>
-            <ChevronDown size={12} className="text-slate-500" aria-hidden />
+            <ChevronDown size={14} className="text-slate-500" aria-hidden />
           </button>
         )}
-        <div className="flex items-center gap-1 bg-white border border-[#e5e5ea] rounded-full px-2.5 py-1 text-[10px] text-[#8e8e93] font-medium">
-          Найдено: <strong className="text-[#1c1c1e] font-bold">{showListSkeleton ? '…' : listTotal}</strong>
-        </div>
-        <span className="ml-auto text-[10px] text-brand-accent font-bold">
+        <button
+          type="button"
+          disabled={showListSkeleton}
+          className="inline-flex items-center gap-1 min-h-11 text-xs font-semibold text-brand-accent disabled:text-slate-500"
+          onClick={() => {
+            const title = document.getElementById('master-results-title')
+            title?.focus({ preventScroll: true })
+            title?.scrollIntoView({ block: 'start' })
+          }}
+        >
+          К списку{!listError && <span>· {showListSkeleton ? '…' : listTotal}</span>}
+          <ChevronDown size={14} aria-hidden />
+        </button>
+        <span className="ml-auto text-xs text-slate-600 font-medium">
           {hasCoords ? 'По расстоянию ↑' : 'По рейтингу ↓'}
         </span>
       </div>
@@ -902,44 +892,47 @@ function SearchContent({
       />
       )}
 
-      {/* Блок «Все мастера» — сетка 2×2 */}
-      <div className="bg-white">
-        <p className="text-[11px] font-bold text-[#1c1c1e] px-3.5 pt-3 pb-1.5">
-          Все мастера · {listTotal}
-        </p>
+      <section className="px-2.5 min-[360px]:px-3.5 pt-3 pb-2" aria-labelledby="master-results-title" aria-busy={showListSkeleton}>
+        <h2 id="master-results-title" tabIndex={-1} className="scroll-mt-20 text-[19px] leading-6 font-bold tracking-tight text-[#191b21] mb-3" aria-live="polite">
+          {isFiltered ? 'Результаты поиска' : 'Все мастера'}
+          {!listError && !showListSkeleton && <span className="ml-2 text-[15px] text-slate-500 font-medium"> {listTotal}</span>}
+        </h2>
 
         {!readyToSearch && (
-          <p className="text-[11px] text-[#8e8e93] px-3.5 pb-2">Определяем местоположение для сортировки…</p>
+          <p className="text-[13px] text-slate-600 pb-2">Определяем местоположение для сортировки…</p>
         )}
 
         {listError && (
-          <div className="mx-3.5 mb-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div role="alert" className="rounded-2xl bg-white p-4 text-sm text-slate-700">
             {listError}
+            <button type="button" onClick={() => void loadList(1, true)} className="block min-h-11 text-brand-accent font-semibold">
+              Попробовать снова
+            </button>
           </div>
         )}
 
         {showListSkeleton ? (
-          <div className="grid grid-cols-2 gap-2 px-3.5 pb-2">
+          <div className="vm-master-grid pb-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <MasterListCardSkeleton key={i} />
             ))}
           </div>
-        ) : listMasters.length === 0 ? (
-          <div className="text-center py-10 text-[#888] text-sm px-4">
-            {listError ? null : clarifyNeeded ? (
+        ) : listError ? null : listMasters.length === 0 ? (
+          <div className="text-center rounded-2xl bg-white border border-[#e6e6eb] py-6 text-slate-600 text-sm px-4">
+            {clarifyNeeded ? (
               <p>Уточните, где нужен мастер, чтобы не смешивать разные услуги.</p>
             ) : (
               <>
-                <p className="text-[#111] font-medium mb-3">
-                  {emptyReason === 'no_match'
+                <p className="text-[#191b21] font-semibold text-base mb-4 [overflow-wrap:anywhere]">
+                  {emptyReason === 'no_match' && query.trim()
                     ? `По запросу «${query.trim()}» подходящих услуг не нашлось`
-                    : 'По этой услуге мастеров пока нет'}
+                    : 'Подходящих мастеров пока нет'}
                 </p>
                 <div className="flex flex-col gap-2 max-w-xs mx-auto">
-                  <button type="button" onClick={() => setShowRadiusModal(true)} className="rounded-xl border border-[#ececec] py-2 text-[12px] text-[#111]">
+                  <button type="button" onClick={() => setShowRadiusModal(true)} className="rounded-xl border border-[#dedee5] py-2.5 min-h-11 text-sm text-[#111]">
                     Изменить район
                   </button>
-                  <button type="button" onClick={openFilters} className="rounded-xl border border-[#ececec] py-2 text-[12px] text-[#111]">
+                  <button type="button" onClick={openFilters} className="rounded-xl border border-[#dedee5] py-2.5 min-h-11 text-sm text-[#111]">
                     Уточнить услугу
                   </button>
                   <button
@@ -951,7 +944,7 @@ function SearchContent({
                       if (selectedSubcategory) params.set('subcategory', selectedSubcategory)
                       router.push(`/orders/new?${params.toString()}`)
                     }}
-                    className="rounded-xl bg-brand-accent text-white py-2 text-[12px] font-semibold"
+                    className="rounded-xl bg-brand-accent text-white py-2.5 min-h-11 text-sm font-semibold"
                   >
                     Создать заказ
                   </button>
@@ -960,7 +953,7 @@ function SearchContent({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 px-3.5 pb-2">
+          <div className="vm-master-grid pb-3">
             {listMasters.map((master, i) => (
               <MasterListCard
                 key={master.id}
@@ -968,13 +961,15 @@ function SearchContent({
                 colorIndex={i}
                 matchedServiceIds={matchedServiceIds.length > 0 ? matchedServiceIds : selectedServiceIds}
                 searchQuery={query}
+                categoryId={selectedCategory}
+                subcategoryId={selectedSubcategory}
               />
             ))}
           </div>
         )}
 
-        {listRemaining > 0 && (
-          <div className="px-3.5 pb-4">
+        {!showListSkeleton && !listError && listRemaining > 0 && (
+          <div className="pb-2">
             <button
               type="button"
               onClick={() => void loadList(listPage + 1, false)}
@@ -983,11 +978,11 @@ function SearchContent({
             >
               {listLoadingMore
                 ? 'Загрузка…'
-                : `Показать ещё мастеров (${listRemaining} осталось)`}
+                : `Показать ещё · ${listRemaining}`}
             </button>
           </div>
         )}
-      </div>
+      </section>
 
       <div className="h-2 bg-[#f2f2f7]" aria-hidden />
 

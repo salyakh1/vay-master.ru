@@ -397,23 +397,18 @@ export default function SettingsClient() {
                 <SettingsRow
                   icon={<Package size={ROW_ICON} className={ACCENT} />}
                   iconBg="#fff1f2"
-                  title="Управление товарами"
-                  subtitle={productsCount > 0 ? `${productsCount} в каталоге` : 'Добавьте первый товар'}
-                  href="/products"
+                  title="Мои товары"
+                  subtitle={productsCount > 0 ? `В моём магазине · ${productsCount}` : 'Добавьте первый товар'}
+                  href={`/profile/${user.id}?section=items`}
                   right={<SettingsArrow />}
                 />
                 <SettingsRow
                   icon={<ChartColumn size={ROW_ICON} className={ACCENT} />}
                   iconBg="#fff1f2"
-                  title="Аналитика продаж"
-                  subtitle="Просмотры и конверсия"
+                  title="Активность"
+                  subtitle="Комментарии, отметки и отзывы"
                   href="/activity"
-                  right={
-                    <>
-                      <SettingsBadge variant="green">Новое</SettingsBadge>
-                      <SettingsArrow />
-                    </>
-                  }
+                  right={<SettingsArrow />}
                 />
                 <SettingsAccordionItem
                   icon={<MapPin size={ROW_ICON} className={ACCENT} />}

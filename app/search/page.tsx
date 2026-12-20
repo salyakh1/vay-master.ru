@@ -29,9 +29,12 @@ export default async function SearchPage({
   const q = typeof searchParams?.q === 'string' ? searchParams.q : ''
   const category = typeof searchParams?.category === 'string' ? searchParams.category : ''
 
+  // При переходе по ссылке с фильтрами общий список не должен мелькать перед ответом API.
+  const hasExtraFilters = ['subcategory', 'service', 'city', 'domain', 'radius'].some((key) => !!searchParams?.[key])
+
   const [banners, initial] = await Promise.all([
     getBannersForPage('search'),
-    getInitialMastersForSearch({ q, category }),
+    hasExtraFilters ? { items: [], total: 0 } : getInitialMastersForSearch({ q, category }),
   ])
 
   return (

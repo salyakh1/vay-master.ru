@@ -24,20 +24,26 @@ export function stripProductPathFromContent(content: string): string {
     .trim()
 }
 
-/** Уже писали про этот товар (старые сообщения со ссылкой или текст интереса). */
+/** Only a product ID identifies an item. Titles can be duplicated or edited. */
+export function messageProductPath(content: string) {
+  const matches = content.match(PRODUCT_PATH_RE)
+  return matches?.[matches.length - 1] || ''
+}
+
 export function hasProductContextMessage(
   messages: Array<{ content?: string | null }>,
-  productId: string,
-  productName?: string
+  productId: string
 ): boolean {
-  const marker = productChatPath(productId)
-  const nameMarker = productName ? `«${productName}»` : ''
-  return messages.some((m) => {
-    const c = m.content || ''
-    if (c.includes(marker)) return true
-    if (nameMarker && c.includes('Интересует товар') && c.includes(nameMarker)) return true
-    return false
-  })
+  for (let i=messages.length-1; i>=0; i--) {
+    const path = messageProductPath(messages[i].content || '')
+    if (path) return path === productChatPath(productId)
+  }
+  return false
+}
+
+export function withProductContext(text:string, productId:string) {
+  const path = productChatPath(productId)
+  return messageProductPath(text) === path ? text : text + '\n' + path
 }
 
 export const ROLE_CONFIG: Record<UserRole, { label: string; className: string }> = {

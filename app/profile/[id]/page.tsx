@@ -109,6 +109,7 @@ export default function ProfilePage() {
   const [portfolioPage, setPortfolioPage] = useState(1)
   const [portfolioHasMore, setPortfolioHasMore] = useState(false)
   const [loadingMorePortfolio, setLoadingMorePortfolio] = useState(false)
+  const [ownerProductsError, setOwnerProductsError] = useState(false)
   const [productsPage, setProductsPage] = useState(1)
   const [productsHasMore, setProductsHasMore] = useState(false)
   const [loadingMoreProducts, setLoadingMoreProducts] = useState(false)
@@ -131,6 +132,10 @@ export default function ProfilePage() {
     setReviewsFetched(false)
     setFollowCountsReady(false)
     setProductsCountReady(false)
+    setOwnerProductsError(false)
+    setProducts([])
+    setProductsHasMore(false)
+    setProductsPage(1)
     setPortfolioItems([])
     setPortfolioCount(null)
     setMasterReviews([])
@@ -381,9 +386,11 @@ export default function ProfilePage() {
           fetchPortfolio().then(() => fetchMasterReviews(profileId))
         } else if (userData.role === 'seller' && profileId) {
           fetchSellerProducts()
-          fetchSellerStats(profileId)
-          fetchProductReviews(profileId)
-          fetchSellerReviews(profileId)
+          if (currentUser?.id !== profileId) {
+            fetchSellerStats(profileId)
+            fetchProductReviews(profileId)
+            fetchSellerReviews(profileId)
+          }
         }
       }
       if (typeof requestIdleCallback !== 'undefined') {
@@ -624,6 +631,8 @@ export default function ProfilePage() {
   const fetchSellerProducts = async (append: boolean = false) => {
     const profileId = Array.isArray(params.id) ? params.id[0] : params.id
     if (!profileId) return
+    const owner = currentUser?.id === profileId
+    if (owner) setOwnerProductsError(false)
     if (append) setLoadingMoreProducts(true)
     try {
       const page = append ? productsPage : 1
@@ -641,6 +650,10 @@ export default function ProfilePage() {
         .range(from, to)
       if (error) throw error
       const list = (data as Product[]) || []
+      if (owner) {
+        setProductsCount(count ?? list.length)
+        setProductsCountReady(true)
+      }
       setProductsHasMore(list.length === PROFILE_ITEMS_PER_PAGE && (count ?? 0) > page * PROFILE_ITEMS_PER_PAGE)
       if (append) {
         setProducts((prev) => [...prev, ...list])
@@ -651,6 +664,10 @@ export default function ProfilePage() {
       }
     } catch (error) {
       console.error('Error fetching products:', error)
+      if (owner) {
+        setOwnerProductsError(true)
+        setProductsHasMore(false)
+      }
       if (!append) setProducts([])
     } finally {
       setLoadingMoreProducts(false)
@@ -1019,8 +1036,9 @@ export default function ProfilePage() {
               reviewsLoading={reviewsLoading && !reviewsFetched}
               reviewsExpanded={reviewsExpanded}
               reviewsSectionRef={reviewsSectionRef}
-              sellerReviews={sellerReviews}
-              productReviews={productReviews}
+              productsError={ownerProductsError}
+              retryProducts={() => void fetchSellerProducts(products.length > 0)}
+              jumpToItems={searchParams.get('section') === 'items'}
               replyingToReview={replyingToReview}
               onReply={(reviewId) => setReplyingToReview(replyingToReview === reviewId ? null : reviewId)}
               onCancelReply={() => setReplyingToReview(null)}
@@ -1036,25 +1054,18 @@ export default function ProfilePage() {
                 }
               }}
               onDeleteReview={async (reviewId, kind) => {
-                if (!confirm(kind === 'master' ? 'Вы уверены, что хотите удалить отзыв?' : 'Удалить отзыв?')) return
+                if (!confirm('Удалить отзыв?')) return false
                 const table = kind === 'master' ? 'master_reviews' : kind === 'seller' ? 'seller_reviews' : 'product_reviews'
                 const { error } = await supabase.from(table).delete().eq('id', reviewId)
                 if (error) {
                   alert('Ошибка при удалении отзыва')
-                  return
+                  return false
                 }
-                const id = Array.isArray(params.id) ? params.id[0] : params.id
-                if (!id) return
-                if (kind === 'product') {
-                  fetchProductReviews(id)
-                  fetchSellerStats(id)
-                } else if (kind === 'seller') {
-                  fetchSellerReviews(id)
-                  fetchProfile()
-                } else {
-                  fetchMasterReviews(id)
+                if (kind === 'master') {
+                  fetchMasterReviews(profile.id)
                   fetchProfile()
                 }
+                return true
               }}
               portfolioItems={portfolioItems}
               portfolioCount={portfolioCount}
@@ -1082,7 +1093,7 @@ export default function ProfilePage() {
               }}
               onPortfolioClick={(_item, index) => setSelectedPortfolioIndex(index)}
               onLoadMorePortfolio={() => void loadMorePortfolio()}
-              onShowStoreMap={() => setShowStoresMap(true)}
+              onShowStoreMap={() => setShowStoreLocationMap(true)}
               onStoryCreated={() => {
                 const id = Array.isArray(params.id) ? params.id[0] : params.id
                 if (id) fetchProfileStories(id)

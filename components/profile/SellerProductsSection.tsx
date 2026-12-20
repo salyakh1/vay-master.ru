@@ -1,9 +1,10 @@
 'use client'
 
+import ProductFilterIcon from '@/components/catalog/ProductFilterIcon'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
-import { MapPin, Plus, ShoppingBag } from '@/components/icons'
+import ProductGridCardCompact from '@/components/ProductGridCardCompact'
+import { MapPin, Plus } from '@/components/icons'
 import type { Product } from '@/lib/supabase'
 
 type SellerProductsSectionProps = {
@@ -16,33 +17,10 @@ type SellerProductsSectionProps = {
   onShowMap?: () => void
   hasMore?: boolean
   loadMoreRef?: React.RefObject<HTMLDivElement | null>
+  pending?: boolean
+  failed?: boolean
+  retry?: () => void
   embedded?: boolean
-}
-
-function CompactSellerProductCard({ product }: { product: Product }) {
-  const img = product.images?.[0]
-  return (
-    <Link
-      href={`/products/${product.id}`}
-      className="bg-white border border-[#e5e7eb] rounded-xl overflow-hidden block active:scale-[0.99] transition-transform"
-    >
-      <div className="relative aspect-[4/5] bg-[#e8e8e8]">
-        {img ? (
-          <Image src={img} alt={product.name} fill className="object-cover" sizes="50vw" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-[#ccc]">
-            <ShoppingBag size={28} />
-          </div>
-        )}
-      </div>
-      <div className="p-2">
-        <p className="text-[12px] font-medium text-brand-accent mb-0.5">
-          {Number(product.price).toLocaleString('ru-RU')} ₽
-        </p>
-        <p className="text-[10px] text-[#374151] line-clamp-2 leading-snug">{product.name}</p>
-      </div>
-    </Link>
-  )
 }
 
 export default function SellerProductsSection({
@@ -55,6 +33,7 @@ export default function SellerProductsSection({
   onShowMap,
   hasMore,
   loadMoreRef,
+  pending, failed, retry,
   embedded = false,
 }: SellerProductsSectionProps) {
   const [category, setCategory] = useState<string>('all')
@@ -86,7 +65,7 @@ export default function SellerProductsSection({
   return (
     <div className={embedded ? 'vm-card vm-panel' : 'bg-white mt-2 px-3.5 pt-3 pb-4'}>
       <div className="flex items-center justify-between gap-2 mb-2.5">
-        <p className="text-[13px] font-medium text-[#111111]">Товары · {countLabel}</p>
+        <p className="text-[13px] font-medium text-[#111111]">Товары · {pending || (failed && !products.length) ? '…' : countLabel}</p>
         {isOwnProfile && (
           <div className="flex items-center gap-2">
             {hasMap && onShowMap && (
@@ -117,6 +96,10 @@ export default function SellerProductsSection({
         </p>
       )}
 
+      {pending ? <p role="status">Загрузка товаров…</p> :
+        embedded && isOwnProfile && products.length === 0 ?
+          failed ? <button className="vm-link" onClick={retry}>Не удалось загрузить товары. Повторить</button> :
+          <p className="vm-copy">Пока нет товаров. Нажмите «Добавить», чтобы разместить первый товар.</p> : <>
       <div className="flex gap-1.5 overflow-x-auto scrollbar-hide mb-2.5 -mx-0.5 px-0.5">
         <button
           type="button"
@@ -134,12 +117,13 @@ export default function SellerProductsSection({
             key={name}
             type="button"
             onClick={() => setCategory(name)}
-            className={`flex-shrink-0 text-[10px] px-2.5 py-1.5 rounded-full whitespace-nowrap ${
+            className={`inline-flex gap-1 items-center flex-shrink-0 text-[10px] px-2.5 py-1.5 rounded-full whitespace-nowrap ${
               category === name
                 ? 'bg-brand-accent text-white font-medium'
                 : 'bg-[#f4f4f4] text-[#374151]'
             }`}
           >
+            <ProductFilterIcon category={{ name }} size={16} />
             {name} ({count})
           </button>
         ))}
@@ -157,15 +141,17 @@ export default function SellerProductsSection({
       </div>
 
       {visible.length === 0 ? (
-        <p className="text-center text-[12px] text-[#9ca3af] py-8">Пока нет товаров</p>
+        failed ? null : <p className="text-center text-[12px] text-[#9ca3af] py-8">Пока нет товаров</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {visible.map((p) => (
-            <CompactSellerProductCard key={p.id} product={p} />
+            <ProductGridCardCompact key={p.id} product={p} storefront />
           ))}
         </div>
       )}
 
+      {failed && <button type="button" className="vm-link" onClick={retry}>Не удалось загрузить товары. Повторить</button>}
+      </>}
       {hasMore && <div ref={loadMoreRef as any} className="h-4" aria-hidden />}
     </div>
   )

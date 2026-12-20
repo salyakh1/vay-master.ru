@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase'
 import { findOrCreateChat } from '@/lib/chatHelpers'
 import {
   buildProductInterestMessage,
-  hasProductContextMessage,
+  hasProductContextMessage, messageProductPath, withProductContext,
   stripProductPathFromContent,
 } from '@/components/chats/chat-utils'
 
@@ -115,11 +115,11 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
       .from('messages')
       .select('id, chat_id, sender_id, content, image_url, created_at, read')
       .eq('chat_id', id)
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: false })
       .limit(100)
 
     if (loadError) throw loadError
-    return (data || []) as ChatMessage[]
+    return (data || []).reverse() as ChatMessage[]
   }, [])
 
   useEffect(() => {
@@ -172,7 +172,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
         const list = await loadMessages(id)
         if (cancelled) return
 
-        if (hasProductContextMessage(list, productId, productName) && !draftTouchedRef.current) {
+        if (hasProductContextMessage(list, productId) && !draftTouchedRef.current) {
           setNewMessage('')
         }
 
@@ -232,13 +232,15 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
     const text = newMessage.trim()
     if (!text || !chatId || !user || sending) return
 
+    const content = hasProductContextMessage(messages, product.id)
+      ? text : withProductContext(text, product.id)
     setSending(true)
     const tempId = `temp-${Date.now()}`
     const optimistic: ChatMessage = {
       id: tempId,
       chat_id: chatId,
       sender_id: user.id,
-      content: text,
+      content,
       created_at: new Date().toISOString(),
       read: false,
     }
@@ -247,7 +249,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
     scrollToBottom()
 
     try {
-      const created = await insertMessage(chatId, text)
+      const created = await insertMessage(chatId, content)
       if (created) {
         setMessages((prev) => prev.map((m) => (m.id === tempId ? created : m)))
       }
@@ -307,6 +309,9 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
               Открыть в полном чате
               <ExternalLink size={12} />
             </Link>
+            {!loading && !hasProductContextMessage(messages, product.id) && (
+              <p className="text-xs text-slate-600 mt-1">К сообщению добавится ссылка на этот товар.</p>
+            )}
           </div>
         )}
 
@@ -321,6 +326,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
           ) : (
             messages.map((message) => {
               const isOwn = message.sender_id === user?.id
+              const linkedProduct = messageProductPath(message.content || '')
               const visibleText = stripProductPathFromContent(message.content || '')
               return (
                 <div
@@ -338,6 +344,9 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
                       />
                     </div>
                   )}
+                  {linkedProduct && <Link href={linkedProduct} className="text-xs text-brand-accent underline py-2">
+                    Открыть товар · {linkedProduct.split('/').pop()?.slice(0,8)}
+                  </Link>}
                   {visibleText ? (
                     <div
                       className={`px-3 py-2 text-[12px] leading-relaxed rounded-2xl whitespace-pre-wrap break-words ${

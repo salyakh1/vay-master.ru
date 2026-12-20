@@ -1,5 +1,6 @@
 'use client'
 
+import ProductFilterIcon from '@/components/catalog/ProductFilterIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Search, X } from '@/components/icons'
 import { supabase } from '@/lib/supabase'
@@ -148,12 +149,13 @@ export default function StepSellerCategories({ user, index, total, onBack, onNex
                       onClick={() => toggle(c.id)}
                       aria-pressed={on}
                       className={[
-                        'inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-2 text-[14px] font-semibold transition-all active:scale-95',
+                        'inline-flex max-w-full items-center gap-1.5 rounded-full border-2 px-3.5 py-2 text-[14px] font-semibold transition-all active:scale-95',
                         on ? 'border-brand-accent bg-[#fdf2f1] text-brand-accent' : 'border-[#e5e5ea] bg-white text-[#1c1c1e]',
                       ].join(' ')}
                     >
                       {on && <Check size={14} strokeWidth={3} />}
-                      {c.name}
+                      <ProductFilterIcon category={c} size={20} className={on ? 'text-brand-accent' : 'text-slate-500'} />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{c.name}</span>
                     </button>
                   )
                 })}

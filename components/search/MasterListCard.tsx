@@ -1,27 +1,35 @@
 'use client'
 
+import { useState } from 'react'
 import Image from 'next/image'
 import GuestAwareProfileLink from '@/components/GuestAwareProfileLink'
 import type { MasterScrollerItem } from '@/lib/scrollerApi'
-import { getInitials, getMasterAvatarAlt, getMasterSpecs } from '@/lib/master-display'
-import { pickMatchedServicePrice } from '@/lib/service-price'
+import { getInitials, getMasterAvatarAlt } from '@/lib/master-display'
+import { getCardServices, reviewText } from '@/lib/master-card'
 import { isProActive } from '@/lib/masterAccess'
 import { trackFunnel } from '@/lib/track-funnel'
 import { Crown, MapPin, Star } from '@/components/icons'
+import './master-results.css'
 
-const AVATAR_COLORS = ['#c0392b', '#555', '#8B4513', '#1d5fa6', '#22a85e', '#6c3483']
+const AVATAR_COLORS = ['#9e3933', '#514f70', '#945527', '#365977', '#2c6963', '#71496a']
 
 export function MasterListCardSkeleton() {
   return (
-    <div className="bg-white rounded-2xl border border-[#e5e5ea] p-3 animate-pulse">
-      <div className="w-12 h-12 rounded-full bg-[#f2f2f7] mb-2" />
-      <div className="h-3.5 bg-[#f2f2f7] rounded mb-1.5 w-4/5" />
-      <div className="flex gap-1.5 mb-1.5">
-        <div className="h-5 w-10 bg-[#f2f2f7] rounded-md" />
-        <div className="h-5 w-14 bg-[#f2f2f7] rounded-md" />
+    <div className="vm-master animate-pulse" aria-hidden="true">
+      <div className="vm-master__head">
+        <div className="vm-master__portrait rounded-full bg-slate-100" />
+        <div className="flex-1 space-y-2">
+          <div className="h-3 bg-slate-100 rounded w-2/3" />
+          <div className="h-3 bg-slate-100 rounded w-4/5" />
+        </div>
       </div>
-      <div className="h-3 bg-[#f2f2f7] rounded w-full mb-1.5" />
-      <div className="h-3 bg-[#f2f2f7] rounded w-2/3" />
+      <div className="vm-master__name h-4 bg-slate-100 rounded w-4/5" />
+      <div className="vm-master__location h-3 bg-slate-100 rounded w-2/3" />
+      <div className="vm-master__work">
+        <div className="h-3.5 bg-slate-100 rounded w-3/4" />
+        <div className="h-3.5 bg-slate-100 rounded w-2/3" />
+        <div className="h-3.5 bg-slate-100 rounded w-1/2" />
+      </div>
     </div>
   )
 }
@@ -31,82 +39,97 @@ export function MasterListCard({
   colorIndex = 0,
   matchedServiceIds,
   searchQuery,
+  categoryId,
+  subcategoryId,
 }: {
   master: MasterScrollerItem
   colorIndex?: number
   matchedServiceIds?: string[]
   searchQuery?: string
+  categoryId?: string
+  subcategoryId?: string
 }) {
-  const color = AVATAR_COLORS[colorIndex % AVATAR_COLORS.length]
-  const initials = getInitials(master.full_name, '??')
-  const specs = getMasterSpecs(master, undefined, matchedServiceIds)
-  const rating = master.master_rating ?? 0
-  const isPro = isProActive(master)
-  const matchedPrice = pickMatchedServicePrice(master.profile_services, {
-    serviceIds: matchedServiceIds,
-    q: searchQuery,
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null)
+  const { items, more, fallback } = getCardServices(master, {
+    serviceIds: matchedServiceIds, query: searchQuery, categoryId, subcategoryId,
   })
+  const rating = Number(master.master_rating)
+  const rated = Number.isFinite(rating) && rating > 0
+  const reviews = reviewText(master.master_reviews_count)
+  const city = master.city?.trim()
+  const distance = master.distance_km
+  const showDistance = distance != null && Number.isFinite(distance) && distance >= 0
 
   return (
     <GuestAwareProfileLink
       profileId={master.id}
-      className="block bg-white rounded-2xl border border-[#e5e5ea] p-3 h-full active:scale-[0.98] transition-transform text-left"
+      className="vm-master"
       onClick={() => {
         void trackFunnel('click_master', { masterId: master.id })
       }}
     >
-      <div className="relative w-12 h-12 mb-2 flex-shrink-0">
-        {master.avatar_url ? (
-          <Image
-            src={master.avatar_url}
-            alt={getMasterAvatarAlt(master.full_name)}
-            width={48}
-            height={48}
-            className="rounded-full object-cover w-12 h-12"
-          />
-        ) : (
-          <div
-            className="w-12 h-12 rounded-full flex items-center justify-center text-white font-medium text-[15px]"
-            style={{ background: color }}
-          >
-            {initials}
-          </div>
-        )}
-        {isPro && (
-          <span className="absolute -bottom-0.5 -right-0.5 inline-flex items-center gap-px bg-brand-accent border-2 border-white text-white text-[7px] font-bold px-1 py-0.5 rounded-[3px]">
-            <Crown size={8} strokeWidth={2.5} aria-hidden />
-            PRO
-          </span>
-        )}
+      <div className="vm-master__head">
+        <div className="vm-master__portrait">
+          {master.avatar_url && master.avatar_url !== brokenPhoto ? (
+            <Image
+              src={master.avatar_url}
+              alt={getMasterAvatarAlt(master.full_name)}
+              width={60}
+              height={60}
+              className="vm-master__photo"
+              onError={() => setBrokenPhoto(master.avatar_url || null)}
+            />
+          ) : (
+            <span
+              className="vm-master__photo"
+              aria-hidden="true"
+              style={{ background: AVATAR_COLORS[colorIndex % AVATAR_COLORS.length] }}
+            >
+              {getInitials(master.full_name)}
+            </span>
+          )}
+          {isProActive(master) && (
+            <span className="vm-master__pro"><Crown size={11} strokeWidth={2.5} aria-hidden />PRO</span>
+          )}
+        </div>
+        <div className="vm-master__rating">
+          {rated ? (
+            <strong>
+              <Star size={14} fill="currentColor" aria-hidden />
+              <span className="sr-only">Рейтинг </span>{rating.toFixed(1).replace('.', ',')}
+            </strong>
+          ) : <span>Пока нет оценок</span>}
+          {reviews && <span>{reviews}</span>}
+        </div>
       </div>
-
-      <p className="text-[13px] font-medium text-[#1c1c1e] mb-1 truncate">{master.full_name}</p>
-
-      <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
-        <span className="inline-flex items-center gap-0.5 bg-[#fff8e6] px-1.5 py-0.5 rounded-md">
-          <Star size={11} className="text-[#f4a228] fill-[#f4a228]" aria-hidden />
-          <span className="text-[11px] font-medium text-[#1c1c1e]">
-            {rating > 0 ? rating.toFixed(1) : '—'}
+      <h3 className="vm-master__name">{master.full_name?.trim() || 'Мастер'}</h3>
+      {(city || showDistance) && (
+        <p className="vm-master__location">
+          <MapPin size={13} aria-hidden />
+          <span>
+            {city}{city && showDistance && ' · '}
+            {showDistance && (
+              <span className="inline-block">
+                {distance.toLocaleString('ru-RU')} км<span className="sr-only"> от вас</span>
+              </span>
+            )}
           </span>
-        </span>
-        {master.city && (
-          <span className="inline-flex items-center gap-0.5 bg-[#f2f2f7] text-[#666] text-[9px] font-medium px-2 py-0.5 rounded-md truncate max-w-full">
-            <MapPin size={10} className="shrink-0 text-slate-500" aria-hidden />
-            {master.city}
-          </span>
-        )}
-      </div>
-
-      {matchedPrice && (
-        <p className="text-[12px] font-medium text-[#111111] tabular-nums mb-1">{matchedPrice.label}</p>
+        </p>
       )}
 
-      <p className="text-[11px] text-[#8e8e93] leading-snug line-clamp-2 mb-0">
-        {matchedPrice?.serviceName || specs}
-        {master.distance_km != null && (
-          <span className="block text-brand-accent font-medium mt-0.5">{master.distance_km} км от вас</span>
-        )}
-      </p>
+      {items.length > 0 ? (
+        <ul className="vm-master__work" aria-label="Услуги">
+          {items.map(({ key, matched, name, price }, index) => (
+            <li key={key} className={matched ? 'vm-master__match' : undefined}>
+              <span>
+                {matched && <span className="sr-only">По вашему запросу. </span>}
+                {name}{more && index === items.length - 1 && <span className="vm-master__more">...</span>}
+              </span>
+              {price && <strong>{price}</strong>}
+            </li>
+          ))}
+        </ul>
+      ) : fallback ? <p className="vm-master__work">{fallback}</p> : null}
     </GuestAwareProfileLink>
   )
 }

@@ -71,7 +71,7 @@ export async function fetchMastersPage(
   if (lat != null && lng != null) {
     sp.set('lat', String(lat))
     sp.set('lng', String(lng))
-    if (radiusKm != null) sp.set('radius_km', String(radiusKm))
+    if (radiusKm != null && radiusKm > 0) sp.set('radius_km', String(radiusKm))
     else sp.set('unbounded', '1')
   }
 
@@ -117,7 +117,7 @@ export async function fetchProductsScrollerPage(
       masterLng: String(lng),
       limit: String(limit * page),
     })
-    if (radiusKm != null) sp.set('radiusKm', String(radiusKm))
+    if (radiusKm != null && radiusKm > 0) sp.set('radiusKm', String(radiusKm))
     else sp.set('unbounded', '1')
     if (params.q?.trim()) sp.set('q', params.q.trim())
     if (params.city?.trim()) sp.set('city', params.city.trim())

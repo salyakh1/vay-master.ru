@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import type { MasterScrollerItem } from '@/lib/scrollerApi'
 import { LIST_PAGE_SIZE } from '@/lib/scrollerApi'
-import type { Product } from '@/lib/supabase'
+import { filterKey, type ProductFilters } from '@/lib/product-filters'
+import { loadCatalog } from '@/lib/product-catalog-query'
 
 function serverSupabase() {
   return createClient(
@@ -22,7 +23,7 @@ export async function getInitialMastersForSearch(opts?: {
     let query = supabase
       .from('profiles')
       .select(
-        'id, full_name, avatar_url, role, city, specialization, description, is_pro, pro_until, master_rating, master_reviews_count, master_lat, master_lng, profile_subcategories(subcategory:subcategories(name))',
+        'id, full_name, avatar_url, role, city, specialization, description, is_pro, pro_until, master_rating, master_reviews_count, master_lat, master_lng, profile_subcategories(subcategory:subcategories(name)), profile_services(service:services(id,name))',
         { count: 'exact' }
       )
       .eq('role', 'master')
@@ -55,43 +56,16 @@ export async function getInitialMastersForSearch(opts?: {
   }
 }
 
-/** Первая страница товаров для SSR /products. */
-export async function getInitialProductsForCatalog(opts?: {
-  q?: string
-  category?: string
-}): Promise<{ items: Product[]; total: number }> {
+/** Геопозиция остаётся на устройстве. Для радиуса дождёмся координат. */
+export async function getInitialProductsForCatalog(q: string, filters: ProductFilters) {
+  if (filters.radius) return null
   try {
-    const supabase = serverSupabase()
-    const limit = LIST_PAGE_SIZE
-    let query = supabase
-      .from('products')
-      .select(
-        '*, seller:profiles!seller_id(id, full_name, avatar_url, role, city)',
-        { count: 'exact' }
-      )
-      .eq('is_active', true)
-      .order('created_at', { ascending: false })
-      .range(0, limit - 1)
-
-    if (opts?.q?.trim()) {
-      const q = opts.q.trim()
-      query = query.or(`name.ilike.%${q}%,description.ilike.%${q}%`)
-    }
-    if (opts?.category) {
-      query = query.eq('category_id', opts.category)
-    }
-
-    const { data, count, error } = await query
-    if (error) {
-      console.error('getInitialProductsForCatalog', error)
-      return { items: [], total: 0 }
-    }
-    return {
-      items: (data || []) as Product[],
-      total: count ?? (data?.length || 0),
-    }
-  } catch (e) {
-    console.error('getInitialProductsForCatalog', e)
-    return { items: [], total: 0 }
+    const page = await loadCatalog(serverSupabase(), {
+      filters, q, origin: null, offset: 0, limit: LIST_PAGE_SIZE,
+    })
+    return { ...page, key: filterKey(filters, q, null) }
+  } catch (error) {
+    console.error('getInitialProductsForCatalog', error)
+    return null
   }
 }
