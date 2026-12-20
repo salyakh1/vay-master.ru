@@ -16,6 +16,7 @@ type Stat = {
 }
 
 type Props = {
+  headerLabel?: string
   accountName: string
   role: Role
   roleLabel: string
@@ -42,7 +43,7 @@ export function OwnerProfileTab(p: Props) {
   return (
     <div className="vm-profile">
       <div className="vm-stack">
-        <section className="vm-card" aria-label="Мой профиль">
+        <section className="vm-card" aria-label={p.headerLabel || "Мой профиль"}>
           <div className={'vm-cover' + (p.blankBanner ? ' vm-blank' : '')}>
             {p.banner}
             {p.back && <div className="vm-back">{p.back}</div>}

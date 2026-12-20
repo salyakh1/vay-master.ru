@@ -52,7 +52,7 @@ import ProfileStrictHeader from '@/components/profile/ProfileStrictHeader'
 import ProfileServicesRow from '@/components/profile/ProfileServicesRow'
 import ProfileServicesSheet, { type PricedServiceItem } from '@/components/profile/ProfileServicesSheet'
 import ProfileReviewsPreview from '@/components/profile/ProfileReviewsPreview'
-import SellerProductsSection from '@/components/profile/SellerProductsSection'
+import PublicStore from '@/components/profile/PublicStore'
 import OwnerProfileView from '@/components/profile/OwnerProfileView'
 import { isServicePriceUnit } from '@/lib/service-price'
 
@@ -146,6 +146,7 @@ export default function ProfilePage() {
 
   // canReview: кнопка отзыва только после завершённой сделки (API part 1)
   useEffect(() => {
+    setCanReview(false)
     const own = !!(currentUser && profile && currentUser.id === profile.id)
     if (!currentUser || !profile || own) {
       setCanReview(false)
@@ -166,7 +167,7 @@ export default function ProfilePage() {
           { headers: { Authorization: `Bearer ${token}` } }
         )
         const data = await res.json().catch(() => ({ canReview: false }))
-        if (!cancelled) setCanReview(!!data.canReview)
+        if (!cancelled) setCanReview(res.ok && data.canReview === true)
       } catch {
         if (!cancelled) setCanReview(false)
       }
@@ -324,7 +325,8 @@ export default function ProfilePage() {
       setLoading(true)
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select(currentUser ? '*' :
+          'id,full_name,avatar_url,cover_photo_url,role,city,description,created_at,is_pro,pro_until,pro_trial_started_at,specialization,master_rating,master_reviews_count,store_address,seller_lat,seller_lng,work_hours,delivery_available,delivery_zones')
         .eq('id', params.id)
         .single()
 
@@ -342,7 +344,7 @@ export default function ProfilePage() {
         return
       }
       
-      const userData = data as User
+      const userData = data as unknown as User
       if (!currentUser) {
         userData.phone = undefined as unknown as string
       }
@@ -384,13 +386,8 @@ export default function ProfilePage() {
         if (userData.role === 'master' && profileId) {
           fetchMasterOrdersCount(profileId)
           fetchPortfolio().then(() => fetchMasterReviews(profileId))
-        } else if (userData.role === 'seller' && profileId) {
+        } else if (userData.role === 'seller' && profileId && currentUser?.id === profileId) {
           fetchSellerProducts()
-          if (currentUser?.id !== profileId) {
-            fetchSellerStats(profileId)
-            fetchProductReviews(profileId)
-            fetchSellerReviews(profileId)
-          }
         }
       }
       if (typeof requestIdleCallback !== 'undefined') {
@@ -556,23 +553,26 @@ export default function ProfilePage() {
     setFollowLoading(true)
     try {
       if (isFollowing) {
-        await supabase
+        const {error} = await supabase
           .from('follows')
           .delete()
           .eq('follower_id', currentUser.id)
           .eq('following_id', profile.id)
+        if (error) throw error
         setIsFollowing(false)
       } else {
-        await supabase
+        const {error} = await supabase
           .from('follows')
           .insert({ follower_id: currentUser.id, following_id: profile.id })
+        if (error) throw error
         setIsFollowing(true)
       }
       // Обновляем счётчики подписчиков/подписок после изменения подписки
       await fetchFollowCounts(profile.id)
-      if (profile.role === 'seller') await fetchSellerStats(profile.id)
+
     } catch (error) {
       console.error('Follow error:', error)
+      if (profile.role === 'seller') alert('Не удалось изменить подписку. Попробуйте ещё раз.')
     } finally {
       setFollowLoading(false)
     }
@@ -969,7 +969,8 @@ export default function ProfilePage() {
 
   const isOwnProfile = currentUser?.id === profile.id
 
-  const returnTo = searchParams.get('returnTo')
+  const destination = searchParams.get('returnTo')
+  const returnTo = destination && /^\/(?![\/\\])/.test(destination) ? destination : null
 
   return (
     <div className="min-h-screen pb-20 bg-[#f4f4f4]">
@@ -1110,6 +1111,13 @@ export default function ProfilePage() {
                 ) : null
               }
             />
+          ) : profile.role === 'seller' ? (
+            <PublicStore key={profile.id+':'+(currentUser?.id||'guest')} profile={profile} viewer={currentUser}
+              roleLabel={roleLabels[displayRole as keyof typeof roleLabels] || 'Продавец'}
+              stories={profileStories} following={isFollowing} working={followLoading}
+              followers={followCountsReady ? followersCount : null} onMessage={handleStartChat}
+              onFollow={toggleFollow} onFollowers={()=>setShowFollowModal('followers')}
+              onMap={()=>setShowStoreLocationMap(true)} canReview={canReview} backHref={returnTo}/>
           ) : (
             <>
               <ProfileStrictHeader
@@ -1130,7 +1138,7 @@ export default function ProfilePage() {
                 loginHref={profileLoginUrl(profile.id)}
               />
 
-              {(profile.role === 'master' || profile.role === 'seller') &&
+              {profile.role === 'master' &&
                 (profileStories.length > 0 || isOwnProfile) && (
                 <div className="bg-white px-3.5 py-3 mt-2">
                   <StoriesCircle
@@ -1191,38 +1199,6 @@ export default function ProfilePage() {
                     }}
                   />
                 </div>
-              )}
-
-              {profile.role === 'seller' && !reviewsExpanded && (
-                <div ref={reviewsSectionRef}>
-                  <ProfileReviewsPreview
-                    reviews={sellerReviews}
-                    totalCount={profile.seller_reviews_count ?? sellerReviews.length}
-                    loading={reviewsLoading && !reviewsFetched}
-                    onShowAll={() => {
-                      setReviewsExpanded(true)
-                      if (!reviewsFetched) {
-                        setReviewsFetched(true)
-                        const profileId = Array.isArray(params.id) ? params.id[0] : params.id
-                        if (profileId) fetchSellerReviews(profileId)
-                      }
-                    }}
-                  />
-                </div>
-              )}
-
-              {profile.role === 'seller' && (
-                <SellerProductsSection
-                  products={products}
-                  totalCount={productsCount || products.length}
-                  isOwnProfile={isOwnProfile}
-                  storeAddress={profile.store_address}
-                  city={profile.city}
-                  hasMap={isOwnProfile && profile.seller_lat != null && profile.seller_lng != null}
-                  onShowMap={() => setShowStoresMap(true)}
-                  hasMore={productsHasMore}
-                  loadMoreRef={productsLoadMoreSentinelRef}
-                />
               )}
 
               {profile.role === 'master' && reviewsExpanded && (
@@ -1505,111 +1481,6 @@ export default function ProfilePage() {
                               </div>
                             )}
                   </div>
-                </div>
-              )}
-
-              {profile.role === 'seller' && reviewsExpanded && (
-                <div ref={reviewsSectionRef} className="bg-white mt-2 px-3.5 py-3.5">
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-[13px] font-medium text-[#111111]">
-                      Отзывы · {profile.seller_reviews_count ?? sellerReviews.length}
-                    </p>
-                    <button type="button" onClick={() => setReviewsExpanded(false)} className="text-[11px] text-[#9ca3af]">
-                      Свернуть
-                    </button>
-                  </div>
-                  {currentUser && !isOwnProfile && canReview && (
-                    <button
-                      type="button"
-                      onClick={() => { setShowReviewForm(true); setEditingReview(null) }}
-                      className="mb-3 w-full bg-brand-accent text-white text-[12px] font-medium py-2.5 rounded-[10px]"
-                    >
-                      Оставить отзыв
-                    </button>
-                  )}
-                  {currentUser && !isOwnProfile && !canReview && (
-                    <p className="mb-3 text-[11px] text-text-secondary text-center">
-                      Отзыв можно оставить после завершённого заказа
-                    </p>
-                  )}
-                  {showReviewForm && currentUser && !isOwnProfile && canReview && (
-                    <div className="mb-4">
-                      <ReviewForm
-                        targetId={Array.isArray(params.id) ? params.id[0] : params.id}
-                        targetType="seller"
-                        currentUserId={currentUser.id}
-                        existingReview={editingReview}
-                        onSuccess={() => {
-                          setShowReviewForm(false)
-                          setEditingReview(null)
-                          const profileId = Array.isArray(params.id) ? params.id[0] : params.id
-                          if (profileId) { fetchSellerReviews(profileId); fetchProfile() }
-                        }}
-                        onCancel={() => { setShowReviewForm(false); setEditingReview(null) }}
-                      />
-                    </div>
-                  )}
-                  <div className="space-y-3 max-h-[450px] overflow-y-auto">
-                    {reviewsLoading ? (
-                      <p className="text-center text-[12px] text-[#9ca3af] py-8">Загрузка…</p>
-                    ) : sellerReviews.length === 0 && productReviews.length === 0 ? (
-                      <p className="text-center text-[12px] text-[#9ca3af] py-8">Пока нет отзывов</p>
-                    ) : (
-                      <>
-                        {sellerReviews.map((review) => (
-                          <ReviewCard
-                            key={review.id}
-                            review={review}
-                            reviewType="seller"
-                            currentUser={currentUser}
-                            onReply={(reviewId) => setReplyingToReview(replyingToReview === reviewId ? null : reviewId)}
-                            onEdit={(review) => { setEditingReview(review); setShowReviewForm(true) }}
-                            onDelete={async (reviewId) => {
-                              if (!confirm('Удалить отзыв?')) return
-                              try {
-                                const { error } = await supabase.from('seller_reviews').delete().eq('id', reviewId)
-                                if (error) throw error
-                                const profileId = Array.isArray(params.id) ? params.id[0] : params.id
-                                if (profileId) { fetchSellerReviews(profileId); fetchProfile() }
-                              } catch (e) { console.error(e); alert('Ошибка при удалении') }
-                            }}
-                          />
-                        ))}
-                        {productReviews.map((review) => (
-                          <ReviewCard
-                            key={review.id}
-                            review={review}
-                            reviewType="product"
-                            currentUser={currentUser}
-                            onReply={(reviewId) => setReplyingToReview(replyingToReview === reviewId ? null : reviewId)}
-                            onEdit={(review) => { setEditingReview(review); setShowReviewForm(true) }}
-                            onDelete={async (reviewId) => {
-                              if (!confirm('Удалить отзыв?')) return
-                              try {
-                                const { error } = await supabase.from('product_reviews').delete().eq('id', reviewId)
-                                if (error) throw error
-                                const profileId = Array.isArray(params.id) ? params.id[0] : params.id
-                                if (profileId) { fetchProductReviews(profileId); fetchSellerStats(profileId) }
-                              } catch (e) { console.error(e); alert('Ошибка при удалении') }
-                            }}
-                          />
-                        ))}
-                      </>
-                    )}
-                  </div>
-                  {replyingToReview && currentUser && (
-                    <ReviewReplyForm
-                      reviewId={replyingToReview}
-                      reviewType="seller"
-                      currentUserId={currentUser.id}
-                      onSuccess={() => {
-                        setReplyingToReview(null)
-                        const profileId = Array.isArray(params.id) ? params.id[0] : params.id
-                        if (profileId) { fetchSellerReviews(profileId); fetchProductReviews(profileId) }
-                      }}
-                      onCancel={() => setReplyingToReview(null)}
-                    />
-                  )}
                 </div>
               )}
 

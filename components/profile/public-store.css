@@ -1,0 +1,16 @@
+.ps-public :is(#info,#reviews,#items){scroll-margin-top:84px}
+.ps-public .vm-profile .ps-message{background:#c7362f;color:white;border-color:transparent;gap:7px}
+.ps-public .vm-top{align-items:flex-start}
+.ps-public .vm-actions{font-size:12px;min-width:0}
+.ps-public .vm-actions .vm-btn{padding:8px 10px;font-size:13px}
+.ps-public .vm-stats>*{min-width:0;overflow-wrap:anywhere}
+.ps-public #items{font-size:13px;color:#475467}
+.ps-public #items input,.ps-public #items select{background:#f5f6f8;border:1px solid #e6e8ed;border-radius:12px;padding:10px;max-width:100%;min-height:44px}
+.ps-public #items input{width:100%;font-size:16px;margin-top:12px}
+.ps-public #items .vm-between{flex-wrap:wrap}
+.ps-public .ps-groups{display:flex;gap:6px;overflow:auto;padding:10px 0;scrollbar-width:thin}
+.ps-public .ps-groups button{display:flex;align-items:center;gap:6px;white-space:nowrap;border-radius:20px;background:#f4f5f7;padding:9px 14px;min-height:42px}
+.ps-public .ps-groups button[aria-pressed=true]{background:#fdecea;color:#ac2d27;font-weight:600}
+.ps-public .ps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin-top:14px}
+.ps-public .ps-more{width:100%;margin-top:14px}
+@media(max-width:390px){.ps-public .vm-stats{display:grid;grid-template-columns:1fr 1fr}}
