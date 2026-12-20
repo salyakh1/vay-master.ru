@@ -1,3 +1,4 @@
+import {resolveBranches} from '@/lib/product-taxonomy'
 import { productOr } from '@/lib/product-search'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
@@ -72,11 +73,12 @@ export async function GET(request: NextRequest) {
     if (categorySlugsParam) {
       const slugs = categorySlugsParam.split(',').map((slug) => slug.trim()).filter(Boolean)
       if (slugs.length > 0) {
-        const { data: categoriesData } = await supabaseAdmin
+        const { data: categoriesData, error: lookupError } = await supabaseAdmin
           .from('product_categories')
           .select('id')
           .in('slug', slugs)
         
+        if (lookupError) throw lookupError
         if (categoriesData) {
           const ids = categoriesData.map((cat) => cat.id)
           categoryIds.push(...ids)
@@ -87,11 +89,12 @@ export async function GET(request: NextRequest) {
     if (subcategorySlugsParam) {
       const slugs = subcategorySlugsParam.split(',').map((slug) => slug.trim()).filter(Boolean)
       if (slugs.length > 0) {
-        const { data: subcategoriesData } = await supabaseAdmin
+        const { data: subcategoriesData, error: lookupError } = await supabaseAdmin
           .from('product_subcategories')
           .select('id')
           .in('slug', slugs)
         
+        if (lookupError) throw lookupError
         if (subcategoriesData) {
           const ids = subcategoriesData.map((subcat) => subcat.id)
           subcategoryIds.push(...ids)
@@ -124,20 +127,33 @@ export async function GET(request: NextRequest) {
       .order('created_at', { ascending: false })
       .limit(limit)
 
-    // Фильтрация по задаче: категория ИЛИ подкатегория (иначе подходящие товары отсекаются)
-    if (uniqueCategoryIds.length > 0 && uniqueSubcategoryIds.length > 0) {
-      query = query.or(
-        `category_id.in.(${uniqueCategoryIds.join(',')}),subcategory_id.in.(${uniqueSubcategoryIds.join(',')})`
-      )
-    } else if (uniqueCategoryIds.length > 0) {
-      query = query.in('category_id', uniqueCategoryIds)
-    } else if (uniqueSubcategoryIds.length > 0) {
-      query = query.in('subcategory_id', uniqueSubcategoryIds)
-    }
-
-    if (q) {
-      query = query.or(productOr(q))
-    }
+    if ((categorySlugsParam && !uniqueCategoryIds.length) ||
+        (subcategorySlugsParam && !uniqueSubcategoryIds.length)) return NextResponse.json({items:[]})
+    if (uniqueCategoryIds.length && uniqueSubcategoryIds.length) {
+      const valid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+      if (![...uniqueCategoryIds, ...uniqueSubcategoryIds].every((id) => valid.test(id))) {
+        return NextResponse.json({ error: 'Неверный код категории' }, { status: 400 })
+      }
+      const { data: parents, error: parentError } = await supabaseAdmin
+        .from('product_subcategories')
+        .select('id, category_id')
+        .in('id', uniqueSubcategoryIds)
+      if (parentError) throw parentError
+      // Subcategories narrow only their own category; a category without requested subcategories stays whole.
+      const narrowed = (parents || []).filter((row) => uniqueCategoryIds.includes(row.category_id))
+      const whole = uniqueCategoryIds.filter((id) => !narrowed.some((row) => row.category_id === id))
+      const parts = [
+        whole.length ? `category_id.in.(${whole.join(',')})` : '',
+        narrowed.length ? `subcategory_id.in.(${narrowed.map((row) => row.id).join(',')})` : '',
+      ].filter(Boolean)
+      if (!parts.length) return NextResponse.json({ items: [] })
+      query = query.or(parts.join(','))
+    } else if (uniqueSubcategoryIds.length) query = query.in('subcategory_id', uniqueSubcategoryIds)
+    else if (uniqueCategoryIds.length) query = query.in('category_id', uniqueCategoryIds)
+    const branches=await resolveBranches(supabaseAdmin,q,'',[])
+    if(branches?.ids?.length===0)return NextResponse.json({items:[]})
+    if(branches?.ids) query=query.in('subcategory_id',branches.ids)
+    else if (q) query=query.or(productOr(q))
 
     const { data, error } = await query
     if (error) throw error

@@ -28,7 +28,7 @@ import ProductFilterSheet from './ProductFilterSheet'
 import './product-filters.css'
 import SearchStories from '@/components/search/SearchStories'
 import dynamic from 'next/dynamic'
-import { getProductCategoriesForSpecializations, getProductCategoriesForMasterSubcategorySlugs } from '@/lib/specialization-product-mapping'
+import { getProductCategoriesForCategorySlugs, getProductCategoriesForMasterSubcategorySlugs } from '@/lib/specialization-product-mapping'
 import { ProductsScrollerSection } from '@/components/scrollers/ProductsScrollerSection'
 import { MastersScrollerSection } from '@/components/scrollers/MastersScrollerSection'
 import { useUserLocation } from '@/hooks/useUserLocation'
@@ -173,7 +173,7 @@ function ProductsContent({
     if (masterSubcategorySlugs.length > 0) {
       return getProductCategoriesForMasterSubcategorySlugs(masterSubcategorySlugs, masterCategorySlugs)
     }
-    return getProductCategoriesForSpecializations(masterCategorySlugs)
+    return getProductCategoriesForCategorySlugs(masterCategorySlugs)
   }, [user, masterSubcategorySlugs, masterCategorySlugs])
 
   const isMasterWithCategories = user?.role === 'master' &&

@@ -1,3 +1,4 @@
+import {resolveBranches} from './product-taxonomy'
 import { productOr } from './product-search'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Product } from '@/types/db'
@@ -31,6 +32,8 @@ function like(s: string) {
 
 async function read(db: SupabaseClient, request: CatalogRequest, activeColumn: boolean): Promise<CatalogPage> {
   const { filters: f, origin, offset, limit, signal, countOnly, q } = request
+  const branches=await resolveBranches(db,q,f.category,f.subs,signal)
+  if(branches?.ids?.length===0)return {items:[],total:0}
   const geo = !!f.radius && validPoint(origin)
   function query(scan: boolean) {
     let sel = db.from('products')
@@ -39,11 +42,18 @@ async function read(db: SupabaseClient, request: CatalogRequest, activeColumn: b
       .or('stock_count.is.null,stock_count.gt.0')
       .eq('seller.role', 'seller')
     if (activeColumn) sel = sel.eq('is_active', true)
-    if (f.category) sel = sel.eq('category_id', f.category)
-    if (f.subs.length) sel = sel.in('subcategory_id', f.subs)
+    if (branches?.extra.length && f.category) {
+      const valid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+      if (![f.category,...f.subs,...branches.extra].every(id=>valid.test(id))) throw new Error('Неверный код фильтра')
+      sel=sel.or('and(category_id.eq.'+f.category+',subcategory_id.in.('+f.subs.join(',')+')),subcategory_id.in.('+branches.extra.join(',')+')')
+    } else {
+      if (f.category) sel = sel.eq('category_id', f.category)
+      if (f.subs.length) sel = sel.in('subcategory_id', [...f.subs,...(branches?.extra||[])])
+    }
     if (f.min) sel = sel.gte('price', Number(money(f.min)))
     if (f.max) sel = sel.lte('price', Number(money(f.max)))
-    if (q.trim()) sel = sel.or(productOr(q))
+    if(branches?.ids)sel=sel.in('subcategory_id',branches.ids)
+    else if (q.trim()) sel = sel.or(productOr(q))
     if (f.city.trim()) {
       const city = like(f.city)
       sel = sel.or('city.ilike.' + city + ',store_address.ilike.' + city, { referencedTable: 'seller' })

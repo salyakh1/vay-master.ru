@@ -27,7 +27,7 @@ import { useUserLocation } from '@/hooks/useUserLocation'
 import type { AdBanner } from '@/lib/supabase'
 import SearchStories from '@/components/search/SearchStories'
 import RadiusSetupBanner from '@/components/RadiusSetupBanner'
-import { getProductCategoriesForSpecializations, getProductCategoriesForMasterSubcategorySlugs, getProductCategoriesForCategorySlugs } from '@/lib/specialization-product-mapping'
+import { getProductCategoriesForMasterSubcategorySlugs, getProductCategoriesForCategorySlugs } from '@/lib/specialization-product-mapping'
 import { trackFunnel } from '@/lib/track-funnel'
 import { getSelectedServices } from '@/lib/master-card'
 import { PROBLEM_EXAMPLES } from '@/lib/problem-query'
@@ -331,7 +331,7 @@ function SearchContent({
     if (masterSubcategorySlugs.length > 0) {
       return getProductCategoriesForMasterSubcategorySlugs(masterSubcategorySlugs, masterCategorySlugs)
     }
-    return getProductCategoriesForSpecializations(masterCategorySlugs)
+    return getProductCategoriesForCategorySlugs(masterCategorySlugs)
   }, [user, masterSubcategorySlugs, masterCategorySlugs])
 
   const isMasterWithCategories = user?.role === 'master' &&

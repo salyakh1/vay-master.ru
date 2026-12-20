@@ -183,7 +183,9 @@ describe('product recommendations by master task', () => {
   it('does not give home split-systems to a car AC mechanic', () => {
     const mapped = getProductCategoriesForMasterSubcategorySlugs(['kondicioner-klimat'], ['autoservice'])
     expect(mapped.categorySlugs).not.toContain('ventilation-ac')
-    expect(mapped.subcategorySlugs).toEqual(expect.arrayContaining(['auto-cooling', 'auto-coolants']))
+    expect(mapped.subcategorySlugs).not.toContain('auto-cooling')
+    expect(mapped.subcategorySlugs).not.toContain('auto-coolants')
+    expect(mapped.subcategorySlugs).toEqual(expect.arrayContaining(['auto-climate-compressors', 'auto-climate-condensers']))
   })
 
   it('covers every live master subcategory slug so parent fallback cannot leak', () => {

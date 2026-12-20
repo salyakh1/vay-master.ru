@@ -4,6 +4,8 @@
  * Пустой kit = скроллер скрыт, без fallback на «всю стройку».
  */
 
+import productTree from './product-icon-map.json'
+
 export interface SpecializationProductMapping {
   specializationSlug: string
   categorySlugs: string[]
@@ -15,10 +17,55 @@ export type ProductKit = {
   subcategories?: string[]
 }
 
+// Supporting supplies can belong to a different product family.
+const extraParents: Record<string,string> = {
+  "hand-tools-electrical": "hand-tools",
+  "fasteners-tapes": "fasteners-hardware",
+  "fasteners-clamps": "fasteners-hardware",
+  "fasteners-dowels": "fasteners-hardware",
+  "fasteners-screws": "fasteners-hardware",
+  "insulation-pipes": "insulation",
+  "hand-tools-roofing": "hand-tools",
+  "power-tools-drills-drivers": "power-tools",
+  "power-tools-grinders": "power-tools",
+  "hand-tools-sets": "hand-tools",
+  "hand-tools-trowels": "hand-tools",
+  "building-mixes-putty": "building-mixes",
+  "building-mixes-primers": "building-mixes",
+  "heating-floor": "heating-boilers",
+  "auto-cv-joints": "auto-parts-suspension-brakes",
+  "consumables-abrasives": "consumables-accessories",
+  "power-tools-sanders": "power-tools",
+  "hand-tools-screwdrivers": "hand-tools",
+  "sealants-foam": "waterproofing-sealants",
+  "electrical-lighting-fixtures": "electrical-lighting",
+  "electrical-lamps": "electrical-lighting",
+  "power-tools-concrete-mixers": "power-tools"
+}
 const kit = (categories: string[], subcategories: string[] = []): ProductKit => ({
-  categories,
+  categories: Array.from(new Set([...categories,...subcategories.map(s=>extraParents[s]).filter(Boolean)])),
   subcategories,
 })
+
+const parentOf = new Map(productTree.flatMap((category) => category.children.map((sub) => [sub.slug, category.slug] as const)))
+
+// A category without its own subcategories in a kit is wanted whole, even if another kit narrows it.
+function combine(kits: ProductKit[]): { categorySlugs: string[]; subcategorySlugs: string[] } {
+  const categories = new Set<string>()
+  const subcategories = new Set<string>()
+  const whole = new Set<string>()
+  for (const { categories: cats, subcategories: subs = [] } of kits) {
+    for (const category of cats) {
+      categories.add(category)
+      if (!subs.some((sub) => parentOf.get(sub) === category)) whole.add(category)
+    }
+    subs.forEach((sub) => subcategories.add(sub))
+  }
+  return {
+    categorySlugs: Array.from(categories),
+    subcategorySlugs: Array.from(subcategories).filter((sub) => !whole.has(parentOf.get(sub) ?? '')),
+  }
+}
 
 const POWER_TOOL_SUBS = [
   'power-tools-drills-drivers',
@@ -758,8 +805,8 @@ const PDR = kit(
 )
 
 const AUTO_AC = kit(
-  ['auto-parts-engine-gearbox', 'auto-chemicals-detailing', 'auto-electronics'],
-  ['auto-cooling', 'auto-coolants', 'auto-sensors']
+  ['auto-climate'],
+  ['auto-climate-compressors', 'auto-climate-condensers', 'auto-climate-evaporators', 'auto-climate-lines', 'auto-climate-dryers']
 )
 
 const CCTV = kit(
@@ -880,7 +927,7 @@ export const SPECIALIZATION_TO_PRODUCT_CATEGORIES: Record<string, ProductKit> = 
   'water-supply': WELLS,
   'general-construction': GENERAL_BUILD,
   'foundation-concrete': FOUNDATION,
-  'autoservice-common': kit(['auto-parts-engine-gearbox', 'auto-parts-suspension-brakes', 'auto-electronics', 'auto-chemicals-detailing']),
+  'autoservice-common': kit(['auto-parts-engine-gearbox', 'auto-parts-suspension-brakes', 'auto-electronics', 'auto-chemicals-detailing','auto-climate','auto-body-paint']),
   'engine-motor': ENGINE,
   'transmission-gearbox': GEARBOX,
   'suspension-steering': SUSPENSION,
@@ -888,7 +935,21 @@ export const SPECIALIZATION_TO_PRODUCT_CATEGORIES: Record<string, ProductKit> = 
   'auto-electric': AUTO_ELECTRIC,
   'body-repair': BODY,
   'body-welding': BODY,
-  painting: PAINTING,
+  painting: kit(['auto-body-paint']),
+  'auto-ac': AUTO_AC,
+  'tire-service': TIRES,
+  detailing: DETAILING,
+  monolith: kit(['concrete-site','metalworks-welding-materials'],['concrete-site-ready','concrete-site-form','concrete-site-props','concrete-site-spacers','metalworks-rebar']),
+  'frame-houses': kit(['lumber-panels','insulation','fasteners-hardware']),
+  'wood-houses': kit(['lumber-panels','insulation']),
+  'rough-finishing': kit(['building-mixes','finishing-materials']),
+  'finish-finishing': kit(['finishing-materials','flooring','tile-stone']),
+  ceilings: kit(['finishing-materials'],['finishing-ceilings']),
+  'furniture-assembly': FURNITURE,
+  'design-survey': kit(['measuring-lasers']),
+  'stoves-fireplaces': kit(['stoves-sauna','heating-boilers'],['stoves-sauna-fireplaces','stoves-sauna-grates','heating-chimneys']),
+  'baths-saunas': kit(['stoves-sauna']),
+  'heavy-machinery': kit(['site-machinery']),
   'low-voltage-smart': ACCESS,
   'cctv-security': CCTV,
   'demolition-core': DEMOLITION,
@@ -896,9 +957,16 @@ export const SPECIALIZATION_TO_PRODUCT_CATEGORIES: Record<string, ProductKit> = 
 }
 
 export const CATEGORY_SLUG_TO_PRODUCT_CATEGORIES: Record<string, ProductKit> = {
-  stroika: kit(['masonry-blocks-jbi', 'building-mixes', 'bulk-materials', 'lumber-panels', 'roofing-gutters', 'fasteners-hardware']),
+  'kondicionery-dom': HVAC,
+  elektrika: ELECTRICAL,
+  santehnika: PLUMBING,
+  otoplenie: HEATING,
+  krovlya: ROOFING,
+  'okna-dveri': WINDOWS_DOORS,
+  otdelka: kit(['finishing-materials','flooring','tile-stone','building-mixes']),
+  stroika: kit(['concrete-site','masonry-blocks-jbi', 'building-mixes', 'bulk-materials', 'lumber-panels', 'roofing-gutters', 'fasteners-hardware']),
   'otdelka-remont': kit(['building-mixes', 'finishing-materials', 'tile-stone', 'flooring', 'plumbing-water-supply', 'electrical-lighting', 'heating-boilers']),
-  autoservice: kit(['auto-parts-engine-gearbox', 'auto-parts-suspension-brakes', 'auto-electronics', 'auto-chemicals-detailing']),
+  autoservice: kit(['auto-parts-engine-gearbox', 'auto-parts-suspension-brakes', 'auto-electronics', 'auto-chemicals-detailing','auto-climate','auto-body-paint']),
   gruzoperevozki: NONE,
   spectehnika: TOOLS_ONLY,
   blagoustrojstvo: kit(['landscaping-outdoor', 'bulk-materials', 'fences-gates']),
@@ -967,6 +1035,10 @@ export const SUBCATEGORY_SLUG_TO_PRODUCT_CATEGORIES: Record<string, ProductKit> 
   'hodovaya-chast': SUSPENSION,
   'tormoznaya-sistema': BRAKES,
   'kondicioner-klimat': AUTO_AC,
+  'av-kondicioner': AUTO_AC,
+  'dom-kond': HVAC,
+  'dom-vent': kit(['ventilation-ac'],['ventilation-ducts','ventilation-grilles','ventilation-fans','ventilation-recuperators']),
+  'dom-naruzhnyj': HVAC,
   'udalenie-vmyatin-pdr': PDR,
 
   // --- Грузы / переезды ---
@@ -1073,55 +1145,23 @@ export const SUBCATEGORY_SLUG_TO_PRODUCT_CATEGORIES: Record<string, ProductKit> 
 export function getProductCategoriesForCategorySlugs(
   categorySlugs: string[]
 ): { categorySlugs: string[]; subcategorySlugs: string[] } {
-  const categorySlugsSet = new Set<string>()
-  const subcategorySlugsSet = new Set<string>()
-  for (const slug of categorySlugs) {
-    const mapping = CATEGORY_SLUG_TO_PRODUCT_CATEGORIES[slug]
-    if (mapping) {
-      mapping.categories.forEach((c) => categorySlugsSet.add(c))
-      if (mapping.subcategories) mapping.subcategories.forEach((s) => subcategorySlugsSet.add(s))
-    }
-  }
-  return { categorySlugs: Array.from(categorySlugsSet), subcategorySlugs: Array.from(subcategorySlugsSet) }
+  return combine(categorySlugs.flatMap((slug) => CATEGORY_SLUG_TO_PRODUCT_CATEGORIES[slug] ?? []))
 }
 
 export function getProductCategoriesForMasterSubcategorySlugs(
   subcategorySlugs: string[],
   categorySlugsFallback: string[]
 ): { categorySlugs: string[]; subcategorySlugs: string[] } {
-  const categorySlugsSet = new Set<string>()
-  const subcategorySlugsSet = new Set<string>()
-  let hasSubMapping = false
-  for (const slug of subcategorySlugs) {
-    const mapping = SUBCATEGORY_SLUG_TO_PRODUCT_CATEGORIES[slug]
-    if (mapping) {
-      hasSubMapping = true
-      mapping.categories.forEach((c) => categorySlugsSet.add(c))
-      if (mapping.subcategories) mapping.subcategories.forEach((s) => subcategorySlugsSet.add(s))
-    }
-  }
-  if (hasSubMapping) {
-    return { categorySlugs: Array.from(categorySlugsSet), subcategorySlugs: Array.from(subcategorySlugsSet) }
-  }
-  return getProductCategoriesForCategorySlugs(categorySlugsFallback)
+  const kits = subcategorySlugs.flatMap((slug) => SUBCATEGORY_SLUG_TO_PRODUCT_CATEGORIES[slug] ?? [])
+  return kits.length ? combine(kits) : getProductCategoriesForCategorySlugs(categorySlugsFallback)
 }
 
 export function getProductCategoriesForSpecializations(
   specializationSlugs: string[]
 ): { categorySlugs: string[]; subcategorySlugs: string[] } {
-  const byCategory = getProductCategoriesForCategorySlugs(specializationSlugs)
-  if (byCategory.categorySlugs.length > 0 || byCategory.subcategorySlugs.length > 0) return byCategory
-  const categorySlugsSet = new Set<string>()
-  const subcategorySlugsSet = new Set<string>()
-  for (const slug of specializationSlugs) {
-    const mapping = SPECIALIZATION_TO_PRODUCT_CATEGORIES[slug]
-    if (mapping) {
-      mapping.categories.forEach((cat) => categorySlugsSet.add(cat))
-      if (mapping.subcategories) mapping.subcategories.forEach((subcat) => subcategorySlugsSet.add(subcat))
-    }
-  }
-  return {
-    categorySlugs: Array.from(categorySlugsSet),
-    subcategorySlugs: Array.from(subcategorySlugsSet),
-  }
+  return combine(
+    specializationSlugs.flatMap(
+      (slug) => SPECIALIZATION_TO_PRODUCT_CATEGORIES[slug] ?? CATEGORY_SLUG_TO_PRODUCT_CATEGORIES[slug] ?? []
+    )
+  )
 }

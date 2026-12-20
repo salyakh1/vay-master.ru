@@ -22,7 +22,7 @@ import { ru } from 'date-fns/locale'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import AuthRequiredModal from '@/components/AuthRequiredModal'
-import { getProductCategoriesForSpecializations, getProductCategoriesForMasterSubcategorySlugs } from '@/lib/specialization-product-mapping'
+import { getProductCategoriesForCategorySlugs, getProductCategoriesForMasterSubcategorySlugs } from '@/lib/specialization-product-mapping'
 
 const RecommendationsCarousel = dynamic(() => import('@/components/RecommendationsCarousel'), {
   ssr: false,
@@ -140,7 +140,7 @@ export default function PublicationsPage() {
     if (masterSubcategorySlugs.length > 0) {
       return getProductCategoriesForMasterSubcategorySlugs(masterSubcategorySlugs, masterCategorySlugs)
     }
-    return getProductCategoriesForSpecializations(masterCategorySlugs)
+    return getProductCategoriesForCategorySlugs(masterCategorySlugs)
   }, [user, masterSubcategorySlugs, masterCategorySlugs])
 
   const isMasterWithCategories = user?.role === 'master' &&

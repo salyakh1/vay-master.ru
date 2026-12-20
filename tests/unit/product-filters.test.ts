@@ -33,7 +33,14 @@ it('includes only shops inside the circle', () => {
   expect(inRadius(origin,{seller_lat:null,seller_lng:null},20)).toBe(false)
 })
 function fake(respond:(p:URLSearchParams)=>Response) {
-  return createClient('https://example.test','test',{auth:{persistSession:false},global:{fetch:async u=>respond(new URL(String(u)).searchParams)}})
+  return createClient('https://example.test','test',{auth:{persistSession:false},global:{fetch:async u=>{
+    const url=new URL(String(u))
+    if(url.pathname.endsWith('/product_subcategories')) {
+      expect(url.searchParams.get('slug')).toContain('tile-adhesive')
+      return rows([],0)
+    }
+    return respond(url.searchParams)
+  }}})
 }
 function rows(items:unknown[],n:number) {
   return new Response(JSON.stringify(items),{headers:{'content-range':'0-0/'+n}})

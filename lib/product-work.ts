@@ -226,6 +226,135 @@ link(
   [auto, 'Двигатель автомобиля'],
 )
 
+link(
+  'auto-climate',
+  'auto-climate-compressors',
+  'Проверить и отремонтировать автокондиционер',
+  ['Автосервис', 'Кондиционер и климат'],
+  ['Автосервис', 'Автокондиционер'],
+)
+link(
+  'auto-climate',
+  'auto-climate-condensers',
+  'Проверить и отремонтировать автокондиционер',
+  ['Автосервис', 'Кондиционер и климат'],
+  ['Автосервис', 'Автокондиционер'],
+)
+link(
+  'auto-climate',
+  'auto-climate-evaporators',
+  'Проверить и отремонтировать автокондиционер',
+  ['Автосервис', 'Кондиционер и климат'],
+  ['Автосервис', 'Автокондиционер'],
+)
+link(
+  'auto-climate',
+  'auto-climate-lines',
+  'Проверить и отремонтировать автокондиционер',
+  ['Автосервис', 'Кондиционер и климат'],
+  ['Автосервис', 'Автокондиционер'],
+)
+link(
+  'auto-climate',
+  'auto-climate-dryers',
+  'Проверить и отремонтировать автокондиционер',
+  ['Автосервис', 'Кондиционер и климат'],
+  ['Автосервис', 'Автокондиционер'],
+)
+link('auto-body-paint', 'auto-body-paint-enamels', 'Выполнить кузовные работы', [
+  'Автосервис',
+  'Кузовной ремонт',
+])
+link('auto-body-paint', 'auto-body-paint-primers', 'Выполнить кузовные работы', [
+  'Автосервис',
+  'Кузовной ремонт',
+])
+link('auto-body-paint', 'auto-body-paint-putty', 'Выполнить кузовные работы', [
+  'Автосервис',
+  'Кузовной ремонт',
+])
+link('auto-body-paint', 'auto-body-paint-lacquers', 'Выполнить кузовные работы', [
+  'Автосервис',
+  'Кузовной ремонт',
+])
+link('roofing-gutters', 'roofing-gutters-snow-guards', 'Установить элементы кровли', [
+  'Строительные мастера',
+  'Кровельные работы',
+])
+link('roofing-gutters', 'roofing-gutters-eaves', 'Установить элементы кровли', [
+  'Строительные мастера',
+  'Кровельные работы',
+])
+link('roofing-gutters', 'roofing-gutters-passages-aerators', 'Установить элементы кровли', [
+  'Строительные мастера',
+  'Кровельные работы',
+])
+link('electrical-lighting', 'electrical-meters', 'Выполнить электромонтаж', [
+  'Отделка и ремонт',
+  'Электромонтаж',
+])
+link('heating-boilers', 'heating-pumps', 'Смонтировать систему отопления', ['Отделка и ремонт', 'Отопление'])
+link('heating-boilers', 'heating-manifolds', 'Смонтировать систему отопления', [
+  'Отделка и ремонт',
+  'Отопление',
+])
+link('heating-boilers', 'heating-automation', 'Смонтировать систему отопления', [
+  'Отделка и ремонт',
+  'Отопление',
+])
+link('heating-boilers', 'heating-valves', 'Смонтировать систему отопления', ['Отделка и ремонт', 'Отопление'])
+link('heating-boilers', 'heating-pipes', 'Смонтировать систему отопления', ['Отделка и ремонт', 'Отопление'])
+link('heating-boilers', 'heating-fittings', 'Смонтировать систему отопления', [
+  'Отделка и ремонт',
+  'Отопление',
+])
+link('plumbing-water-supply', 'plumbing-traps', 'Установить сантехнику', ['Отделка и ремонт', 'Сантехника'])
+link('plumbing-water-supply', 'plumbing-pipes', 'Установить сантехнику', ['Отделка и ремонт', 'Сантехника'])
+link('plumbing-water-supply', 'plumbing-fittings', 'Установить сантехнику', [
+  'Отделка и ремонт',
+  'Сантехника',
+])
+link('plumbing-water-supply', 'plumbing-valves', 'Установить сантехнику', ['Отделка и ремонт', 'Сантехника'])
+link('tile-stone', 'tile-adhesive', 'Выполнить плиточные работы', ['Отделка и ремонт', 'Плитка и камень'])
+link('building-mixes', 'building-mixes-tile-adhesive', 'Выполнить плиточные работы', [
+  'Отделка и ремонт',
+  'Плитка и камень',
+])
+link('tile-stone', 'tile-grout', 'Выполнить плиточные работы', ['Отделка и ремонт', 'Плитка и камень'])
+link('building-mixes', 'building-mixes-grout', 'Выполнить плиточные работы', [
+  'Отделка и ремонт',
+  'Плитка и камень',
+])
+link('landscaping-outdoor', 'landscape-paths', 'Благоустроить участок', [
+  'Благоустройство',
+  'Участок и озеленение',
+])
+link('ventilation-ac', 'ventilation-grilles', 'Смонтировать вентиляцию', [
+  'Кондиционеры и вентиляция дома',
+  'Вентиляция помещения',
+])
+link('ventilation-ac', 'ventilation-fans', 'Смонтировать вентиляцию', [
+  'Кондиционеры и вентиляция дома',
+  'Вентиляция помещения',
+])
+link('finishing-materials', 'finishing-paints', 'Покрасить стены', ['Отделка и ремонт', 'Обои и покраска'])
+link('furniture-kitchen-hardware', 'furniture-bedroom', 'Собрать мебель', [
+  'Мастер на час',
+  'Сборка мебели и техники',
+])
+link('furniture-kitchen-hardware', 'furniture-kitchen', 'Собрать мебель', [
+  'Мастер на час',
+  'Сборка мебели и техники',
+])
+link('furniture-kitchen-hardware', 'furniture-sofas-armchairs', 'Собрать мебель', [
+  'Мастер на час',
+  'Сборка мебели и техники',
+])
+link('furniture-kitchen-hardware', 'furniture-office', 'Собрать мебель', [
+  'Мастер на час',
+  'Сборка мебели и техники',
+])
+
 export function workRule(
   parent?: Pick<ProductCategory, 'id' | 'slug'>,
   child?: Pick<ProductSubcategory, 'category_id' | 'slug'>,

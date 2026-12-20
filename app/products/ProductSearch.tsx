@@ -4,6 +4,7 @@ import { Search, Store, X } from '@/components/icons'
 import ProductFilterIcon from '@/components/catalog/ProductFilterIcon'
 import type { ProductCategory, ProductSubcategory, Product } from '@/lib/supabase'
 import { hitHref, productKey, productQuery, type SearchHit } from '@/lib/product-search'
+import {branchSuggestions,searchBranches} from '@/lib/product-taxonomy'
 import './product-search.css'
 
 type Props = {
@@ -43,8 +44,8 @@ export default function ProductSearch({ value, change, pick, categories, subs, p
   const section = (id?:string) => categories.find(c => c.id === id)
   const matches = (x:{name:string}) => productKey(x.name).includes(key)
   const sections: SearchHit[] = enabled ? [
-    ...categories.filter(matches).map(c => ({type:'category' as const, id:c.id, name:c.name})),
-    ...subs.filter(matches).map(s => ({type:'subcategory' as const, id:s.id, name:s.name,
+    ...categories.filter(c=>searchBranches(key).length ? (c.slug==='auto-climate' && searchBranches(key).some(k=>k.startsWith('auto-climate-'))) : matches(c)).map(c => ({type:'category' as const, id:c.id, name:c.name})),
+    ...branchSuggestions(key,subs,categories).map(s => ({type:'subcategory' as const, id:s.id, name:s.name,
       category_id:s.category_id, category_name:section(s.category_id)?.name})),
   ].sort((a,b) => Number(productKey(b.name) === key) - Number(productKey(a.name) === key)).slice(0,5) : []
   const goods: SearchHit[] = enabled ? products.filter(matches).slice(0,3).map(p => ({
