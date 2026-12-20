@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import {InquiryLink} from '@/components/chats/InquiryLink'
+import {readInquiry, questions, addQuestion, inquiry, mergeMessages, delivered, type Unconfirmed} from '@/components/chats/product-contact'
 import Link from 'next/link'
 import { format } from 'date-fns'
 import { ru } from 'date-fns/locale'
@@ -11,8 +13,7 @@ import { supabase } from '@/lib/supabase'
 import { findOrCreateChat } from '@/lib/chatHelpers'
 import {
   buildProductInterestMessage,
-  hasProductContextMessage, messageProductPath, withProductContext,
-  stripProductPathFromContent,
+  hasProductContextMessage,
 } from '@/components/chats/chat-utils'
 
 type ProductChatProduct = {
@@ -55,7 +56,15 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
   const [error, setError] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const draftTouchedRef = useRef(false)
+  const draftRef = useRef<string | null>(null)
+  const [attempt,retry] = useState(0)
+  const [failed,setFailed] = useState(false)
+  const lock = useRef(false)
+  const unconfirmed = useRef<Unconfirmed | null>(null)
+  const updateDraft = (value:string) => {
+    draftRef.current=value
+    setNewMessage(value)
+  }
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
 
   const cover = product.images?.[0] || null
@@ -103,7 +112,10 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
 
       if (insertError) throw insertError
 
-      await supabase.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', id)
+      if (!data) throw new Error('Нет подтверждения отправки')
+      try {
+        await supabase.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', id)
+      } catch { /* The message was already saved. */ }
       void notifyChat(id)
       return data as ChatMessage
     },
@@ -136,10 +148,10 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
   }, [isOpen, onClose])
 
   useEffect(() => {
-    if (!isOpen || !user) return
+    if (!isOpen || !user?.id) return
 
     let cancelled = false
-    draftTouchedRef.current = false
+    setFailed(false)
     setLoading(true)
     setError(null)
     setChatId(null)
@@ -152,7 +164,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
       name: productName,
       price: productPrice,
     })
-    setNewMessage(draft)
+    setNewMessage(draftRef.current ?? draft)
 
     requestAnimationFrame(() => {
       inputRef.current?.focus()
@@ -172,12 +184,12 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
         const list = await loadMessages(id)
         if (cancelled) return
 
-        if (hasProductContextMessage(list, productId) && !draftTouchedRef.current) {
+        if (hasProductContextMessage(list, productId) && draftRef.current === null) {
           setNewMessage('')
         }
 
         if (!cancelled) {
-          setMessages(list)
+          setMessages(prev=>mergeMessages(list,prev))
           setLoading(false)
           scrollToBottom()
           inputRef.current?.focus()
@@ -185,6 +197,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
       } catch (e) {
         console.error('ProductChatModal init:', e)
         if (!cancelled) {
+          setChatId(null)
           setError('Не удалось открыть чат')
           setLoading(false)
         }
@@ -194,7 +207,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
     return () => {
       cancelled = true
     }
-  }, [isOpen, user, seller.id, product.id, product.name, product.price, loadMessages, scrollToBottom])
+  }, [isOpen, attempt, user?.id, seller.id, product.id, product.name, product.price, loadMessages, scrollToBottom])
 
   useEffect(() => {
     if (!isOpen || !chatId) return
@@ -227,38 +240,45 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
     }
   }, [isOpen, chatId, scrollToBottom])
 
+  useEffect(() => {
+    const sent = unconfirmed.current
+    if (!sent || !delivered(messages, sent)) return
+    unconfirmed.current = null
+    setFailed(false)
+    if (inquiry(newMessage, product) === sent.content) {
+      draftRef.current = ''
+      setNewMessage('')
+    }
+  }, [messages, failed, newMessage, product])
+
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault()
     const text = newMessage.trim()
-    if (!text || !chatId || !user || sending) return
-
-    const content = hasProductContextMessage(messages, product.id)
-      ? text : withProductContext(text, product.id)
+    if (!text || !chatId || !user || loading || lock.current || error) return
+    lock.current = true
     setSending(true)
-    const tempId = `temp-${Date.now()}`
-    const optimistic: ChatMessage = {
-      id: tempId,
-      chat_id: chatId,
-      sender_id: user.id,
-      content,
-      created_at: new Date().toISOString(),
-      read: false,
-    }
-    setMessages((prev) => [...prev, optimistic])
-    setNewMessage('')
-    scrollToBottom()
-
+    setFailed(false)
+    const content = inquiry(text, product)
+    const sent = unconfirmed.current?.content === content ? unconfirmed.current : null
+    const known = sent?.known || new Set(messages.map((m) => m.id))
     try {
-      const created = await insertMessage(chatId, content)
-      if (created) {
-        setMessages((prev) => prev.map((m) => (m.id === tempId ? created : m)))
+      if (sent) {
+        const list = await loadMessages(chatId)
+        setMessages(prev=>mergeMessages(prev,list))
+        if (delivered(list, sent)) return
       }
-    } catch (err) {
-      console.error('ProductChatModal send:', err)
-      setMessages((prev) => prev.filter((m) => m.id !== tempId))
-      setNewMessage(text)
-      setError('Не удалось отправить сообщение')
+      const created = await insertMessage(chatId, content)
+      unconfirmed.current = null
+      if (created) {
+        setMessages(prev=>mergeMessages(prev,[created]))
+        updateDraft('')
+        scrollToBottom()
+      }
+    } catch {
+      unconfirmed.current = { content, sender: user.id, known }
+      setFailed(true)
     } finally {
+      lock.current=false
       setSending(false)
     }
   }
@@ -266,10 +286,10 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[110] flex items-end justify-center" role="dialog" aria-label="Чат с продавцом" aria-modal="true">
       <div className="absolute inset-0 bg-black/45" onClick={onClose} aria-hidden />
 
-      <div className="relative w-full max-w-lg h-[min(88vh,640px)] bg-white rounded-t-2xl flex flex-col animate-slide-up shadow-xl">
+      <div className="relative w-full max-w-lg h-[min(94dvh,680px)] bg-white rounded-t-2xl flex flex-col animate-slide-up shadow-xl">
         <div className="w-9 h-1 bg-[#e5e5ea] rounded-full mx-auto mt-2 mb-1 flex-shrink-0" />
 
         {/* Шапка: товар */}
@@ -309,25 +329,26 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
               Открыть в полном чате
               <ExternalLink size={12} />
             </Link>
-            {!loading && !hasProductContextMessage(messages, product.id) && (
-              <p className="text-xs text-slate-600 mt-1">К сообщению добавится ссылка на этот товар.</p>
+            {!loading && (
+              <p className="text-xs text-slate-600 mt-1">В сообщении будут название, цена и ссылка на товар.</p>
             )}
           </div>
         )}
 
         {/* Сообщения */}
-        <div ref={listRef} className="flex-1 overflow-y-auto pl-3.5 pr-3 py-3 bg-[#f5f5f7] space-y-2">
+        <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto pl-3.5 pr-3 py-3 bg-[#f5f5f7] space-y-2">
           {loading ? (
             <p className="text-center text-[12px] text-[#888] py-8">Загрузка чата…</p>
           ) : error ? (
-            <p className="text-center text-[12px] text-[#e63946] py-8">{error}</p>
+            <div role="alert" className="text-center text-sm text-red-700 py-3">{error}
+              <button className="block mx-auto p-3 underline" onClick={()=>retry(a=>a+1)}>Повторить</button>
+            </div>
           ) : messages.length === 0 ? (
             <p className="text-center text-[12px] text-[#888] py-8">Напишите продавцу о товаре</p>
           ) : (
             messages.map((message) => {
               const isOwn = message.sender_id === user?.id
-              const linkedProduct = messageProductPath(message.content || '')
-              const visibleText = stripProductPathFromContent(message.content || '')
+              const {path:linkedProduct, label, body:visibleText} = readInquiry(message.content || '')
               return (
                 <div
                   key={message.id}
@@ -344,9 +365,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
                       />
                     </div>
                   )}
-                  {linkedProduct && <Link href={linkedProduct} className="text-xs text-brand-accent underline py-2">
-                    Открыть товар · {linkedProduct.split('/').pop()?.slice(0,8)}
-                  </Link>}
+                  {linkedProduct && <InquiryLink path={linkedProduct} label={label}/>}
                   {visibleText ? (
                     <div
                       className={`px-3 py-2 text-[12px] leading-relaxed rounded-2xl whitespace-pre-wrap break-words ${
@@ -367,6 +386,17 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
           )}
         </div>
 
+        {failed && <p role="alert" className="px-4 py-2 text-sm text-red-700">Не удалось отправить. Проверьте связь и повторите отправку.</p>}
+        <div className="flex gap-1.5 px-3 py-2 overflow-x-auto shrink-0">
+          {questions.map(([title,question])=><button key={title} type="button"
+            disabled={sending} onClick={()=>{
+              updateDraft(addQuestion(newMessage,question))
+              inputRef.current?.focus()
+            }}
+            className="rounded-full border border-slate-200 text-slate-700 text-xs font-medium px-3 py-3 whitespace-nowrap">
+            {title}
+          </button>)}
+        </div>
         <form
           onSubmit={handleSend}
           className="flex items-end gap-2 px-3.5 py-2.5 border-t border-[#f0f0f0] bg-white flex-shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
@@ -374,12 +404,10 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
           <textarea
             ref={inputRef}
             value={newMessage}
-            onChange={(e) => {
-              draftTouchedRef.current = true
-              setNewMessage(e.target.value)
-            }}
+            aria-label="Сообщение продавцу"
+            onChange={e=>updateDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 void handleSend()
               }
@@ -391,7 +419,7 @@ export default function ProductChatModal({ isOpen, onClose, product, seller }: P
           />
           <button
             type="submit"
-            disabled={!chatId || sending || !newMessage.trim()}
+            disabled={loading || !chatId || sending || !newMessage.trim()}
             className="w-10 h-10 rounded-xl bg-[#e63946] text-white flex items-center justify-center disabled:opacity-40 flex-shrink-0 mb-0.5"
             aria-label="Отправить"
           >

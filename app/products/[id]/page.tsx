@@ -16,6 +16,8 @@ import {
   X,
 } from '@/components/icons'
 import Link from 'next/link'
+import ProductWork from '@/components/ProductWork'
+import {workRule} from '@/lib/product-work'
 import ProductGallery from '@/components/catalog/ProductGallery'
 import { cardPrice, cardStock } from '@/lib/product-card'
 import { deliveryLabel, detailStock, phoneLink } from '@/lib/product-detail'
@@ -204,6 +206,9 @@ function ProductScreen({id}:{id:string}) {
       </dl>}
     </section>
     {product.description?.trim() && <section className="pd-panel"><h2>Описание</h2><p className="pd-copy">{product.description}</p></section>}
+    <ProductWork key={product.id} productId={product.id} role={user?.role} city={user?.city}
+      rule={product.category_id===product.category_ref?.id && product.subcategory_id===product.subcategory_ref?.id
+        ? workRule(product.category_ref,product.subcategory_ref) : undefined}/>
     <section className="pd-panel" id="product-reviews">
       <div className="pd-line"><h2>Отзывы о товаре{reviewTotal!=null ? ' · '+reviewTotal : ''}</h2>
         {user && !isOwner && canReview && !showReviewForm &&
@@ -292,7 +297,7 @@ function ProductScreen({id}:{id:string}) {
       </section>
 
       {product && seller?.id && user && (
-        <ProductChatModal
+        <ProductChatModal key={[user.id,seller.id,product.id].join(":")}
           isOpen={showChatModal}
           onClose={() => setShowChatModal(false)}
           product={{

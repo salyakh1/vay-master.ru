@@ -399,7 +399,7 @@ export default function SettingsClient() {
                   iconBg="#fff1f2"
                   title="Мои товары"
                   subtitle={productsCount > 0 ? `В моём магазине · ${productsCount}` : 'Добавьте первый товар'}
-                  href={`/profile/${user.id}?section=items`}
+                  href="/products/manage"
                   right={<SettingsArrow />}
                 />
                 <SettingsRow

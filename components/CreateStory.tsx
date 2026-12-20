@@ -1,4 +1,6 @@
 'use client'
+import {destination} from '@/lib/story-board'
+import type {Story} from '@/lib/supabase'
 
 import { useEffect, useState, useRef } from 'react'
 import dynamic from 'next/dynamic'
@@ -21,7 +23,7 @@ const ProUpgradeModal = dynamic(() => import('@/components/ProUpgradeModal'), {
 interface CreateStoryProps {
   userId: string
   onClose: () => void
-  onSuccess: () => void
+  onSuccess: (story:Story) => void
   searchRole?: string
 }
 
@@ -37,6 +39,7 @@ export default function CreateStory({ userId, onClose, onSuccess, searchRole }: 
   const [showProModal, setShowProModal] = useState(false)
 
   const urls = useRef(new Set<string>())
+  const sent=useRef(new WeakMap<File,string>())
   const pending = useRef(false)
   const [hint, setHint] = useState('')
   useEffect(() => {
@@ -60,7 +63,7 @@ export default function CreateStory({ userId, onClose, onSuccess, searchRole }: 
   const ensureStoriesAllowed = async () => {
     const { data: profile } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
     const role = (profile as any)?.role
-    if (role !== 'master' && role !== 'seller') return true
+    if (role !== 'master' && role !== 'seller') throw new Error('Не удалось подтвердить доступ к историям')
 
     // Если админ отключил ограничения — разрешаем всем
     const flags = await getProFeatureFlags()
@@ -125,48 +128,22 @@ export default function CreateStory({ userId, onClose, onSuccess, searchRole }: 
 
     try {
       if (!(await ensureStoriesAllowed())) return
-      const mediaUrls: string[] = []
-
-      if (mediaType === 'photos') {
-        // Загружаем фото
-        for (const photo of photos) {
-          const fileExt = photo.name.split('.').pop()
-          const fileName = `${userId}/${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`
-
-          const { error: uploadError } = await supabase.storage
-            .from('stories')
-            .upload(fileName, photo)
-
-          if (uploadError) throw uploadError
-
-          const { data: { publicUrl } } = supabase.storage
-            .from('stories')
-            .getPublicUrl(fileName)
-
-          mediaUrls.push(publicUrl)
-        }
-      } else if (mediaType === 'video' && video) {
-        // Загружаем видео
-        const fileExt = video.name.split('.').pop()
-        const fileName = `${userId}/${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`
-
-        const { error: uploadError } = await supabase.storage
-          .from('stories')
-          .upload(fileName, video)
-
-        if (uploadError) throw uploadError
-
-        const { data: { publicUrl } } = supabase.storage
-          .from('stories')
-          .getPublicUrl(fileName)
-
-        mediaUrls.push(publicUrl)
-      }
-
-      // Создаем историю через API
       const { data: { session } } = await supabase.auth.getSession()
       const token = session?.access_token
-      if (!token) throw new Error('Не авторизован')
+      if (!token||session?.user.id!==userId) throw new Error('Войдите в свой аккаунт')
+      const mediaUrls:string[]=[]
+      const bucket=supabase.storage.from('stories')
+      for(const file of mediaType==='photos'?photos:video?[video]:[]){
+        const uploaded=sent.current.get(file)
+        if(uploaded){mediaUrls.push(uploaded);continue}
+        const ext=file.name.split('.').pop()||''
+        const path=userId+'/'+crypto.randomUUID()+'.'+(/^[a-z0-9]{1,10}$/i.test(ext)?ext:mediaType==='photos'?'jpg':'mp4')
+        const {error}=await bucket.upload(path,file)
+        if(error)throw new Error('Не удалось загрузить файл. Повторите публикацию.')
+        const url=bucket.getPublicUrl(path).data.publicUrl
+        sent.current.set(file,url)
+        mediaUrls.push(url)
+      }
       const response = await fetch('/api/stories', {
         method: 'POST',
         headers: {
@@ -182,9 +159,11 @@ export default function CreateStory({ userId, onClose, onSuccess, searchRole }: 
 
       if (!response.ok) {
         const error = await response.json()
+        if(error.code==='PRO_REQUIRED_STORIES'){setShowProModal(true);return}
         throw new Error(error.error || 'Ошибка при создании истории')
       }
 
+      const {story}=await response.json()
       // Очищаем превью
       previews.forEach(release)
       setPreviews([])
@@ -192,10 +171,10 @@ export default function CreateStory({ userId, onClose, onSuccess, searchRole }: 
       setVideo(null)
       setMediaType(null)
 
-      onSuccess()
+      onSuccess(story)
     } catch (error: any) {
       console.error('Error creating story:', error)
-      alert(`Ошибка: ${error.message || 'Не удалось создать историю'}`)
+      setHint(error instanceof TypeError?'Проверьте соединение и повторите попытку.':error.message || 'Не удалось создать историю')
     } finally {
       pending.current = false
       setUploading(false)
@@ -230,7 +209,7 @@ export default function CreateStory({ userId, onClose, onSuccess, searchRole }: 
         <div className="p-4 sm:p-6 space-y-4">
           {searchRole && (
             <p className="text-sm text-slate-600">
-              {searchRole === 'seller' ? 'История появится в разделе «Продавцы».' : 'История появится в разделе «Мастера».'}
+              История появится на 24 часа в разделе «{destination(searchRole)}», в профиле и в ленте подписчиков.
             </p>
           )}
           {hint && <p role="status" className="text-sm text-slate-600">{hint}</p>}

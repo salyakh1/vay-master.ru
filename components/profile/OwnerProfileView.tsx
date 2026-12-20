@@ -59,8 +59,6 @@ type Props = {
   portfolioSectionRef: RefObject<HTMLDivElement>
   portfolioLoadMoreRef: RefObject<HTMLDivElement>
   products: Product[]
-  productsHasMore: boolean
-  productsLoadMoreRef: RefObject<HTMLDivElement>
   onFollowers: () => void
   onFollowing: () => void
   onOpenServices: () => void
@@ -334,8 +332,6 @@ export default function OwnerProfileView(props: Props) {
           failed={props.productsError}
           retry={props.retryProducts}
           isOwnProfile
-          hasMore={props.productsHasMore}
-          loadMoreRef={props.productsLoadMoreRef}
           embedded
         />
       </div>

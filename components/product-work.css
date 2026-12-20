@@ -1,0 +1,86 @@
+.vo.pw-work {
+  min-height: 0;
+  width: auto;
+  margin: 10px 12px;
+  padding: 16px;
+  background: white;
+  border: 1px solid #e5e7ec;
+  border-radius: 20px;
+  box-shadow: 0 2px 5px #29324304;
+}
+.pw-line,
+.pw-line > span,
+.pw-actions a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pw-line > span {
+  border-radius: 13px;
+  width: 42px;
+  height: 42px;
+  color: #bb3129;
+  background: #fff0ed;
+  flex: none;
+  justify-content: center;
+}
+.pw-work .pw-line h2 {
+  font-size: 17px;
+  margin: 0 0 3px;
+}
+.pw-work p {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #535e70;
+  margin: 0;
+}
+.pw-work .vo-field {
+  margin: 14px 0 12px;
+}
+.pw-work .vo-pick {
+  width: 100%;
+  text-align: left;
+}
+.pw-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pw-actions a {
+  justify-content: center;
+  min-height: 46px;
+  background: #f0f2f5;
+  color: #263243;
+  border-radius: 13px;
+  font-size: 14px;
+  text-align: center;
+  line-height: 1.25;
+  font-weight: 600;
+  padding: 10px 6px;
+  gap: 5px;
+}
+.pw-actions a:last-child {
+  color: white;
+  background: #bf332c;
+}
+.pw-work .pw-note {
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+.pw-work .pw-available {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  border-top: 1px solid #ebedf0;
+  color: #ad2e29;
+  font-weight: 600;
+}
+@media (max-width: 370px) {
+  .pw-actions {
+    grid-template-columns: 1fr;
+  }
+  .vo.pw-work {
+    padding: 12px;
+  }
+}

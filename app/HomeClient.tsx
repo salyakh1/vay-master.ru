@@ -1,4 +1,5 @@
 'use client'
+import {storyRequest} from '@/lib/story-client'
 
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -361,7 +362,7 @@ export default function HomeClient({
     const storiesUrl = user
       ? `/api/stories?page=home&currentUserId=${user.id}`
       : '/api/stories?page=home'
-    fetch(storiesUrl)
+    storyRequest(storiesUrl,user?.id)
       .then((r) => (r.ok ? r.json() : { stories: [] }))
       .then((d) => {
         if (!cancelled) setStories((d.stories || []).slice(0, 6))
@@ -541,7 +542,7 @@ export default function HomeClient({
               const storiesUrl = user
                 ? `/api/stories?page=home&currentUserId=${user.id}`
                 : '/api/stories?page=home'
-              fetch(storiesUrl)
+              storyRequest(storiesUrl,user?.id)
                 .then((r) => (r.ok ? r.json() : { stories: [] }))
                 .then((d) => setStories((d.stories || []).slice(0, 12)))
                 .catch(() => {})

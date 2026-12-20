@@ -1,4 +1,5 @@
 'use client'
+import {cardStock} from '@/lib/product-card'
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
@@ -221,7 +222,7 @@ export default function FeedPostCard(props: Props) {
         )}
         <ExpandableText title={product.name} text={product.description} price={price} />
         <div className="vf-contact">
-          <span className="vf-meta">{product.in_stock === false ? 'Нет в наличии' : 'Товар'}</span>
+          <span className="vf-meta">{cardStock(product)}</span>
           <Link href={`/products/${product.id}`} className="vf-btn">
             Открыть товар
           </Link>

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ClipboardList, LockKeyhole, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useAuth } from '@/app/providers'
 import { supabase, type Order } from '@/lib/supabase'
-import { EMPTY_SELECTION, orderSearchText, orderSelection } from '@/lib/order-catalog'
+import { EMPTY_SELECTION, validOrderIds, orderSearchText, orderSelection } from '@/lib/order-catalog'
 import { getMasterAccess } from '@/lib/masterAccess'
 import { getProFeatureFlags, restrictionsDisabledForRole } from '@/lib/proSettings'
 import Navbar from '@/components/Navbar'
@@ -58,7 +58,12 @@ function OrdersList({ user }: { user: NonNullable<ReturnType<typeof useAuth>['us
   const [badges, setBadges] = useState<Record<string, number>>({})
   const [hidden, setHidden] = useState(0)
   const [inputs, edit] = useState(emptyFilters)
-  const [filters, apply] = useState(emptyFilters)
+  const [filters, apply] = useState(()=>{
+    const categoryId=params.get('category')||''
+    const subcategoryId=params.get('subcategory')||''
+    if(!master||tab!=='available'||params.get('from')!=='products'||!validOrderIds(categoryId,subcategoryId))return emptyFilters
+    return {...emptyFilters,selection:{categoryId,subcategoryId}}
+  })
   const [sheet, show] = useState(false)
   const [text, type] = useState('')
   const [q, search] = useState('')
@@ -71,6 +76,10 @@ function OrdersList({ user }: { user: NonNullable<ReturnType<typeof useAuth>['us
   const sentinel = useRef<HTMLButtonElement>(null)
   const catalog = useOrderTree()
   const { category, subcategory } = orderSelection(catalog.tree, filters.selection)
+  const unknown = !!catalog.tree.length && !!filters.selection.categoryId && (!category || (!!filters.selection.subcategoryId && !subcategory))
+  useEffect(() => {
+    if (unknown) apply((value) => ({ ...value, selection: EMPTY_SELECTION }))
+  }, [unknown])
   const relevant = tab === 'available' && filters.relevant
   const hasFilter = !!(filters.city || filters.selection.categoryId || relevant)
   const active = hasFilter || !!q
@@ -319,7 +328,7 @@ function OrdersList({ user }: { user: NonNullable<ReturnType<typeof useAuth>['us
               setPage(0)
             }}
           >
-            {[subcategory?.name || category?.name, filters.city, relevant ? 'Мои направления' : '']
+            {[subcategory?.name || category?.name || (filters.selection.categoryId?'Направление работ':''), filters.city, relevant ? 'Мои направления' : '']
               .filter(Boolean)
               .join(' · ')}
             <X size={16} />

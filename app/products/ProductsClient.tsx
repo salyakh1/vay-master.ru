@@ -1,5 +1,7 @@
 'use client'
 
+import ProductWork from '@/components/ProductWork'
+import {catalogRule} from '@/lib/product-work'
 import ProductSearch from './ProductSearch'
 import { useCatalogReturn } from './useCatalogReturn'
 import { productQuery, type SearchHit } from '@/lib/product-search'
@@ -8,7 +10,7 @@ import { useEffect, useState, Suspense, useMemo, useRef, useCallback } from 'rea
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/app/providers'
 import ProductsLoading from './loading'
-import { supabase, ProductCategory, ProductSubcategory, Order } from '@/lib/supabase'
+import { supabase, ProductCategory, ProductSubcategory } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import CompactPageBanner from '@/components/CompactPageBanner'
 import ProductGridCardCompact from '@/components/ProductGridCardCompact'
@@ -24,8 +26,7 @@ import { clearProductFilters, pickCategory, productParams, productSorts, readPro
 import { useProductCatalog, type InitialCatalog } from './useProductCatalog'
 import ProductFilterSheet from './ProductFilterSheet'
 import './product-filters.css'
-import { Story } from '@/lib/supabase'
-import StoriesCircle from '@/components/StoriesCircle'
+import SearchStories from '@/components/search/SearchStories'
 import dynamic from 'next/dynamic'
 import { getProductCategoriesForSpecializations, getProductCategoriesForMasterSubcategorySlugs } from '@/lib/specialization-product-mapping'
 import { ProductsScrollerSection } from '@/components/scrollers/ProductsScrollerSection'
@@ -54,8 +55,6 @@ function ProductsContent({
   const [showFilters, setShowFilters] = useState(false)
   const [showAuthModal, setShowAuthModal] = useState(false)
 
-  const [stories, setStories] = useState<Story[]>([])
-  const [storiesLoading, setStoriesLoading] = useState(false)
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid')
   const [showStoresMap, setShowStoresMap] = useState(false)
   const { lat, lng, radiusKm, radiusReady, locationReady } = useUserLocation()
@@ -182,83 +181,10 @@ function ProductsContent({
     masterProductCategories.categorySlugs &&
     masterProductCategories.categorySlugs.length > 0
 
-  // Загружаем заказы из города мастера
-  const [cityOrders, setCityOrders] = useState<Order[]>([])
-  const [loadingOrders, setLoadingOrders] = useState(false)
-
-  useEffect(() => {
-    const loadCityOrders = async () => {
-      if (user?.role === 'master' && user.city) {
-        setLoadingOrders(true)
-        try {
-          const { data, error } = await supabase
-            .from('orders')
-            .select(`
-              id,
-              client_id,
-              title,
-              description,
-              category,
-              location,
-              city,
-              budget,
-              images,
-              status,
-              selected_master_id,
-              created_at,
-              updated_at,
-              client:profiles!orders_client_id_fkey(id, full_name, avatar_url)
-            `)
-            .in('status', ['new', 'open'])
-            .ilike('city', `%${user.city}%`)
-            .order('created_at', { ascending: false })
-            .limit(50)
-
-          if (!error && data) {
-            // Преобразуем client из массива в объект и перемешиваем заказы случайно
-            const orders = (data as any[]).map((order: any) => {
-              const client = Array.isArray(order.client) ? order.client[0] : order.client
-              return {
-                ...order,
-                client: client || null,
-              }
-            })
-            const shuffled = [...orders].sort(() => Math.random() - 0.5)
-            console.log('[Orders] Loaded', shuffled.length, 'orders for city:', user.city)
-            setCityOrders(shuffled as unknown as Order[])
-          } else {
-            console.log('[Orders] Error or no data:', error)
-            setCityOrders([])
-          }
-        } catch (error) {
-          console.error('Error loading city orders:', error)
-          setCityOrders([])
-        } finally {
-          setLoadingOrders(false)
-        }
-      } else {
-        setCityOrders([])
-      }
-    }
-    loadCityOrders()
-  }, [user])
-
-  // Убираем редирект для неавторизованных - они могут видеть карточки товаров
-
-  // Приоритет: категории для фильтра и список товаров (в другом useEffect). Истории — с задержкой.
+  // Приоритет: категории для фильтра и список товаров (в другом useEffect). Истории загружаются отдельно.
   useEffect(() => {
     fetchCategories()
   }, [])
-
-  useEffect(() => {
-    const id = typeof requestIdleCallback !== 'undefined'
-      ? requestIdleCallback(() => fetchStories(), { timeout: 1500 })
-      : setTimeout(fetchStories, 1500)
-    return () => {
-      if (typeof cancelIdleCallback !== 'undefined') cancelIdleCallback(id as number)
-      else clearTimeout(id as ReturnType<typeof setTimeout>)
-    }
-  }, [user?.id])
 
   const fetchCategories = async () => {
     setCatalogState('loading')
@@ -285,32 +211,6 @@ function ProductsContent({
       setProductCategories([])
       setProductSubcategories([])
       setCatalogState('error')
-    }
-  }
-
-  const fetchStories = async () => {
-    try {
-      console.log('fetchStories called for products page')
-      setStoriesLoading(true)
-      const params = new URLSearchParams({
-        page: 'products',
-        ...(user?.id && { currentUserId: user.id }),
-      })
-      console.log('Fetching stories with params:', params.toString())
-      const response = await fetch(`/api/stories?${params.toString()}`)
-      console.log('Response status:', response.status)
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}))
-        throw new Error(errorData.error || 'Failed to fetch stories')
-      }
-      const data = await response.json()
-      console.log('Stories fetched:', data.stories?.length || 0, 'stories')
-      setStories(data.stories || [])
-    } catch (error) {
-      console.error('Error fetching stories:', error)
-      setStories([])
-    } finally {
-      setStoriesLoading(false)
     }
   }
 
@@ -345,6 +245,8 @@ function ProductsContent({
     }
   }
 
+  const direction=catalogRule(products,productCategories,productSubcategories,filters.subs,searchQuery,totalCount??0)
+  const workCity=cityFilter||user?.city||undefined
   const gridSkeleton = loading && products.length === 0
 
   return (
@@ -414,17 +316,7 @@ function ProductsContent({
 
       <RadiusSetupBanner visible={radiusReady && !radius && applied.radius == null} onSetup={openFilters} />
 
-      {(stories.length > 0 ||
-        (!!user && (user.role === 'master' || user.role === 'seller'))) && (
-        <div className="bg-white border-b border-[#efefef] px-3 py-2.5">
-          <StoriesCircle
-            stories={stories}
-            currentUser={user}
-            showCreateButton
-            onStoryCreated={fetchStories}
-          />
-        </div>
-      )}
+      <SearchStories page="products" user={user}/>
 
       {!!radius && !origin && <button type="button" className="pf-location" onClick={openFilters}>
         {locationReady ? 'Радиус не применён. Выберите точку на карте' : 'Определяем местоположение…'}
@@ -517,19 +409,14 @@ function ProductsContent({
 
       <div className="h-2 bg-[#f2f2f7]" aria-hidden />
 
-      <MastersScrollerSection
-        title="Мастера по этим материалам"
-        label="Работают с этим"
-        labelVariant="green"
-        href="/search"
-        lat={nearbyCenter?.lat ?? userLat}
-        lng={nearbyCenter?.lng ?? userLng}
-        radiusKm={userRadiusKm ?? 0}
-        city={user?.city || cityFilter || undefined}
-        showRadius={false}
-      />
-
-      <div className="h-2 bg-[#f2f2f7]" aria-hidden />
+      {!loading && !failed && products.length>0 && (
+        categoryId || filters.subs.length || searchQuery.trim() ?
+          <ProductWork key={JSON.stringify([categoryId,filters.subs,searchQuery,workCity,direction?.label])}
+            rule={direction} role={user?.role} city={workCity} lat={userLat} lng={userLng} radiusKm={userRadiusKm??0}/> :
+          <MastersScrollerSection title={workCity ? 'Мастера в вашем регионе' : 'Мастера'} label="Подборка"
+            labelVariant="green" href={workCity?'/search?'+new URLSearchParams({city:workCity}):'/search'}
+            lat={userLat} lng={userLng} radiusKm={userRadiusKm??0} city={workCity} showRadius={false}/>
+      )}
 
       {showFilters && <ProductFilterSheet
         applied={{ ...filters, radius: radius ?? 0 }}

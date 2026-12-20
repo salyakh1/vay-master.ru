@@ -22,6 +22,7 @@ import {
   type Selection,
 } from '@/lib/order-catalog'
 import { trackFunnel } from '@/lib/track-funnel'
+import {uuid} from '@/lib/product-editor'
 import { loginUrl } from '@/lib/guest-access'
 import { PLANNER_ORDER_STORAGE_KEY } from '@/components/planner/planner-estimate'
 import '../orders.css'
@@ -54,6 +55,19 @@ function NewOrderForm() {
   const router = useRouter()
   const params = useSearchParams()
   const { user, loading } = useAuth()
+  const fromProducts=params.get('from')==='products'
+  const source=fromProducts?params.get('productId'):null
+  const [material,remember]=useState('')
+  useEffect(()=>{
+    let alive=true
+    remember('')
+    if(user?.id && uuid(source)){
+      void supabase.from('products').select('name').eq('id',source).maybeSingle().then(({data,error})=>{
+        if(alive&&!error&&data?.name)remember(data.name)
+      })
+    }
+    return ()=>{alive=false}
+  },[source,user?.id])
   const master = params.get('master')
   const seed = params.get('title') || params.get('q') || params.get('problem') || ''
   const [title, setTitle] = useState(seed)
@@ -98,7 +112,7 @@ function NewOrderForm() {
   useEffect(() => {
     if (loading || user) return
     const keep = new URLSearchParams()
-    for (const key of ['title', 'q', 'category', 'subcategory', 'problem', 'master']) {
+    for (const key of ['title', 'q', 'category', 'subcategory', 'problem', 'master','from','productId']) {
       const v = params.get(key)
       if (v) keep.set(key, v)
     }
@@ -129,6 +143,7 @@ function NewOrderForm() {
   }, [attempt])
   useEffect(() => {
     try {
+      if(fromProducts)return
       const raw = sessionStorage.getItem(PLANNER_ORDER_STORAGE_KEY)
       if (!raw) return
       const data = JSON.parse(raw)
@@ -139,7 +154,7 @@ function NewOrderForm() {
     } catch {
       /* optional planner data */
     }
-  }, [seed])
+  }, [seed,fromProducts])
 
   function addPhotos(event: React.ChangeEvent<HTMLInputElement>) {
     const chosen = Array.from(event.target.files || [])
@@ -278,6 +293,15 @@ function NewOrderForm() {
         noValidate
       >
         <fieldset className="vo-stack" disabled={saving}>
+          {fromProducts && <div className="vo-box vo-stack">
+            <strong>Заказ на работу</strong>
+            {material&&<p>Товар · {material}</p>}
+            <p>Проверьте направление, опишите задачу и укажите бюджет работы. Цена товара в бюджет не входит.</p>
+            {material&&!description.includes(material)&&<button type="button" className="vo-hint-button"
+              onClick={()=>setDescription(prev=>[prev.trim(),'Товар — '+material].filter(Boolean).join('\n'))}>
+              Добавить название товара в описание</button>}
+            {uuid(source)&&<Link href={'/products/'+source} className="vo-back">Вернуться к товару</Link>}
+          </div>}
           {master && (
             <div className="vo-box vo-hint">Заказ будет виден и другим мастерам этой подкатегории.</div>
           )}

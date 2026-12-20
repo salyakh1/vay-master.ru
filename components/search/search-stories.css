@@ -1,4 +1,3 @@
-/* Только /search. Истории остаются между баннером и настройкой радиуса. */
 .vm-stories {
   background: #fff;
   border-bottom: 1px solid #ebebef;
@@ -98,3 +97,13 @@
 .vm-story-info button { min-height: 44px; padding: 0 8px; font-weight: 600; color: var(--brand-accent); }
 .vm-story-dialog { border: 0; padding: 0; background: transparent; color: inherit; }
 .vm-story-dialog::backdrop { background: transparent; }
+
+.vm-board-title{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 0;font-size:14px;line-height:20px;color:#19212e}
+.vm-board-title span{font-size:12px;color:#657185}
+.vm-story-info a{color:#b53129;font-weight:600}
+.vm-board-title+.vm-story-info{padding-bottom:14px}
+.vm-board-title~.vm-story-strip>button{flex-basis:74px}
+.vm-board-title~.vm-story-strip .vm-story-label{width:74px;font-size:12px}
+.vm-board-title~.vm-story-strip .vm-story-ring{height:64px;width:64px}
+.vm-stories .vm-story-new{background:linear-gradient(145deg,#e84f41,#b42c27)}
+.vm-stories .vm-story-dialog[open]{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;background:#10162255}

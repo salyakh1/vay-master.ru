@@ -176,9 +176,12 @@ function Editor({ item, cats, subs, owner }: Source & { owner: string }) {
   function move(to: number) {
     replace(reorder(photos, active, to), to)
   }
+  function destination(fallback:string) {
+    return new URLSearchParams(window.location.search).get('from')==='inventory' ? '/products/manage?resume=1' : fallback
+  }
   function cancel() {
     if (!dirty || confirm('Выйти без сохранения изменений?'))
-      router.replace(item ? '/products/' + item.id : '/profile/' + owner)
+      router.replace(destination(item ? '/products/' + item.id : '/profile/' + owner))
   }
   async function remove() {
     if (!item || busy || !confirm('Удалить товар «' + item.name + '»? Это действие нельзя отменить.')) return
@@ -191,7 +194,7 @@ function Editor({ item, cats, subs, owner }: Source & { owner: string }) {
         .eq('seller_id', owner)
       if (error || count !== 1) throw new Error()
       mark(false)
-      router.replace('/products')
+      router.replace(destination('/products'))
     } catch {
       fail('Удалить товар не удалось. Повторите попытку.')
       lock(false)
@@ -239,7 +242,7 @@ function Editor({ item, cats, subs, owner }: Source & { owner: string }) {
       mark(false)
       if (result.repeated)
         alert('Товар был создан ранее. Проверьте его данные и при необходимости внесите изменения.')
-      router.replace('/products/' + result.id)
+      router.replace(destination('/products/' + result.id))
     } catch (e) {
       lock(false)
       fail(

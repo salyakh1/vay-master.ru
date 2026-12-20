@@ -188,7 +188,7 @@
   color: var(--vo-red);
   font-size: 14px;
   text-align: left;
-  min-height: 42px;
+  min-height: 44px;
 }
 .vo-hint-button {
   background: #fff3f2;

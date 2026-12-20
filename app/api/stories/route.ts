@@ -1,3 +1,4 @@
+import { validMedia } from '@/lib/story-board'
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { createClient } from '@supabase/supabase-js'
@@ -8,17 +9,13 @@ import { getMasterAccess } from '@/lib/masterAccess'
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
+  { auth: { persistSession: false } },
 )
 
 export const dynamic = 'force-dynamic'
 
 async function getBoolSetting(key: string): Promise<boolean> {
-  const { data } = await supabaseAdmin
-    .from('system_settings')
-    .select('value')
-    .eq('key', key)
-    .maybeSingle()
+  const { data } = await supabaseAdmin.from('system_settings').select('value').eq('key', key).maybeSingle()
   return data?.value === true
 }
 
@@ -28,103 +25,72 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams
     const userId = searchParams.get('userId') // Для конкретного пользователя
     const page = searchParams.get('page') // 'search', 'products', 'feed'
-    const currentUserId = searchParams.get('currentUserId') // ID текущего пользователя для проверки просмотров
+    const viewer = request.headers.has('authorization') ? await getBearerUser(request) : null
+    const currentUserId = viewer?.id
+    if (page === 'feed' && !viewer) return NextResponse.json({ error: 'Войдите в аккаунт' }, { status: 401 })
 
     const now = new Date().toISOString()
 
-    let query = supabase
-      .from('stories')
-      .select(`
-        *,
-        user:profiles!user_id(id, full_name, avatar_url, role)
-      `)
-      .eq('is_active', true)
-      .gt('expires_at', now)
-      .order('created_at', { ascending: false })
-
-    // Фильтр по пользователю
-    if (userId) {
-      query = query.eq('user_id', userId)
-    }
-
-    // Фильтр по странице
-    if (page === 'search') {
-      // Только мастера - получаем ID мастеров и фильтруем
-      const { data: masters, error: mastersError } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('role', 'master')
-      
-      if (mastersError) {
-        console.error('Error fetching masters:', mastersError)
-        return NextResponse.json({ stories: [] })
-      }
-      
-      if (masters && masters.length > 0) {
-        const masterIds = masters.map(m => m.id)
-        query = query.in('user_id', masterIds)
-      } else {
-        console.log('No masters found')
-        return NextResponse.json({ stories: [] })
-      }
-    } else if (page === 'products') {
-      // Только продавцы - получаем ID продавцов и фильтруем
-      const { data: sellers } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('role', 'seller')
-      
-      if (sellers && sellers.length > 0) {
-        const sellerIds = sellers.map(s => s.id)
-        query = query.in('user_id', sellerIds)
-      } else {
-        return NextResponse.json({ stories: [] })
-      }
-    } else if (page === 'feed') {
-      // Только те, на кого подписан текущий пользователь
-      if (currentUserId) {
-        // Получаем список подписок
-        const { data: follows } = await supabase
+    const batches: string[][] = []
+    if (page === 'feed' && currentUserId) {
+      const ids = new Set([currentUserId])
+      for (let offset = 0; ;) {
+        const {
+          data: following,
+          error,
+          count,
+        } = await supabaseAdmin
           .from('follows')
-          .select('following_id')
+          .select('following_id', { count: 'exact' })
           .eq('follower_id', currentUserId)
-
-        if (follows && follows.length > 0) {
-          const followingIds = follows.map(f => f.following_id)
-          query = query.in('user_id', followingIds)
-        } else {
-          // Если нет подписок, возвращаем пустой массив
-          return NextResponse.json({ stories: [] })
-        }
-      } else {
-        return NextResponse.json({ stories: [] })
+          .order('following_id')
+          .range(offset, offset + 499)
+        if (error || !following) throw error || new Error('follows')
+        following.forEach((x) => ids.add(x.following_id))
+        offset += following.length
+        if (!following.length || offset >= (count ?? 0)) break
       }
-    }
+      const authors = Array.from(ids)
+      for (let i = 0; i < authors.length; i += 100) batches.push(authors.slice(i, i + 100))
+    } else batches.push([])
 
-    const { data, error } = await query
-
-    if (error) {
-      console.error('Error fetching stories:', error)
-      throw error
+    const data = []
+    for (const authors of batches) {
+      let query = supabase
+        .from('stories')
+        .select('*,user:profiles!user_id!inner(id,full_name,avatar_url,role)')
+        .eq('is_active', true)
+        .gt('expires_at', now)
+        .order('created_at', { ascending: false })
+        .order('id')
+      if (userId) query = query.eq('user_id', userId)
+      if (page === 'products' || page === 'search')
+        query = query.eq('user.role', page === 'products' ? 'seller' : 'master')
+      if (authors.length) query = query.in('user_id', authors)
+      const result = await query
+      if (result.error) throw result.error
+      data.push(...(result.data || []))
     }
-    
-    console.log(`Found ${data?.length || 0} stories for page: ${page}`)
+    data.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 
     // Проверяем просмотры для текущего пользователя
     if (currentUserId && data && data.length > 0) {
-      const storyIds = data.map(s => s.id)
-      const { data: views } = await supabase
-        .from('story_views')
-        .select('story_id')
-        .eq('viewer_id', currentUserId)
-        .in('story_id', storyIds)
-
-      const viewedStoryIds = new Set(views?.map(v => v.story_id) || [])
+      const storyIds = data.map((s) => s.id)
+      const viewedStoryIds = new Set<string>()
+      for (let i = 0; i < storyIds.length; i += 100) {
+        const { data: views, error } = await supabaseAdmin
+          .from('story_views')
+          .select('story_id')
+          .eq('viewer_id', currentUserId)
+          .in('story_id', storyIds.slice(i, i + 100))
+        if (error) throw error
+        views?.forEach((v) => viewedStoryIds.add(v.story_id))
+      }
 
       // Добавляем флаг viewed_by_user
       const storiesWithViews = data.map((story: any) => ({
         ...story,
-        viewed_by_user: viewedStoryIds.has(story.id)
+        viewed_by_user: viewedStoryIds.has(story.id),
       }))
 
       return NextResponse.json({ stories: storiesWithViews })
@@ -149,22 +115,33 @@ export async function POST(request: NextRequest) {
     }
     const userId = user.id
 
-    const body = await request.json()
-    const { media, mediaType, description } = body
-
-    if (!media || !mediaType) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+    const { media, mediaType, description } = (await request.json().catch(() => null)) || {}
+    const prefix = supabaseAdmin.storage
+      .from('stories')
+      .getPublicUrl(userId + '/x')
+      .data.publicUrl.slice(0, -1)
+    if (
+      !validMedia(mediaType, media, prefix) ||
+      (description != null && (typeof description !== 'string' || description.length > 200))
+    ) {
+      return NextResponse.json(
+        { error: 'Выберите до 4 фото или одно видео и описание до 200 символов' },
+        { status: 400 },
+      )
     }
 
     // Ограничение PRO: после пробной недели мастера/продавцы не могут публиковать истории без PRO
     try {
-      const { data: profile } = await supabaseAdmin
+      const { data: profile, error: profileError } = await supabaseAdmin
         .from('profiles')
         .select('*')
         .eq('id', userId)
         .maybeSingle()
 
-      const role = (profile as any)?.role
+      if (profileError || !profile) throw new Error('profile')
+      const role = profile.role
+      if (role !== 'master' && role !== 'seller')
+        return NextResponse.json({ error: 'Публикация доступна продавцам и мастерам' }, { status: 403 })
       if (role === 'master' || role === 'seller') {
         const [disableMasters, disableSellers] = await Promise.all([
           getBoolSetting('pro_disable_master_restrictions'),
@@ -178,21 +155,13 @@ export async function POST(request: NextRequest) {
           if (!access.isPro && !access.isTrial) {
             return NextResponse.json(
               { error: 'Истории доступны только в PRO после пробной недели', code: 'PRO_REQUIRED_STORIES' },
-              { status: 403 }
+              { status: 403 },
             )
           }
         }
       }
     } catch (e) {
-      console.warn('Stories PRO check failed:', e)
-    }
-
-    // Валидация: максимум 4 фото или 1 видео
-    if (mediaType === 'photos' && media.length > 4) {
-      return NextResponse.json({ error: 'Maximum 4 photos allowed' }, { status: 400 })
-    }
-    if (mediaType === 'video' && media.length > 1) {
-      return NextResponse.json({ error: 'Only 1 video allowed' }, { status: 400 })
+      return NextResponse.json({ error: 'Не удалось проверить доступ. Повторите попытку.' }, { status: 503 })
     }
 
     // Создаем историю
@@ -205,10 +174,12 @@ export async function POST(request: NextRequest) {
         description: description || null,
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), // 24 часа
       })
-      .select(`
+      .select(
+        `
         *,
         user:profiles!user_id(id, full_name, avatar_url, role)
-      `)
+      `,
+      )
       .single()
 
     if (error) throw error
@@ -216,6 +187,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ story: data })
   } catch (error: any) {
     console.error('Error creating story:', error)
-    return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'Не удалось сохранить историю' }, { status: 500 })
   }
 }

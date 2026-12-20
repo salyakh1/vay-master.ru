@@ -3,13 +3,15 @@
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
+import {InquiryLink} from '@/components/chats/InquiryLink'
+import {delivered,mergeMessages,readInquiry,type Unconfirmed} from '@/components/chats/product-contact'
 import dynamic from 'next/dynamic'
 import { useAuth } from '@/app/providers'
 import { supabase, Message, User } from '@/lib/supabase'
 import { format } from 'date-fns'
 import { ru } from 'date-fns/locale'
 import Link from 'next/link'
-import { formatDateDivider, getInitials, isSystemStyleMessage, messageProductPath, stripProductPathFromContent } from '@/components/chats/chat-utils'
+import { formatDateDivider, getInitials, isSystemStyleMessage } from '@/components/chats/chat-utils'
 import FilterIcon from '@/components/catalog/FilterIcon'
 import {
   AlertCircle,
@@ -53,6 +55,17 @@ export default function ChatPage() {
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const chatMenuRef = useRef<HTMLDivElement>(null)
+  const [sendFailed, setSendFailed] = useState(false)
+  const unconfirmed = useRef<Unconfirmed | null>(null)
+  const checking = useRef(false)
+
+  useEffect(() => {
+    const sent = unconfirmed.current
+    if (!sent || !delivered(messages.filter((m) => !m.id.startsWith('temp-')), sent)) return
+    unconfirmed.current = null
+    setSendFailed(false)
+    setNewMessage((text) => (text.trim() === sent.content ? '' : text))
+  }, [messages, sendFailed])
 
   // Переписка грузится только при переходе в этот чат; первая порция — по экрану
   const MESSAGES_PER_PAGE = 20
@@ -78,8 +91,8 @@ export default function ChatPage() {
   }, [user, params.id])
 
   useEffect(() => {
-    scrollToBottom()
-  }, [messages])
+    if (!loading) scrollToBottom()
+  }, [messages, loading])
 
   // Закрываем меню при клике вне его
   useEffect(() => {
@@ -293,10 +306,7 @@ export default function ChatPage() {
             .eq('id', newMessage.sender_id)
             .single()
 
-          setMessages((prev) => [
-            ...prev,
-            { ...newMessage, sender: sender as User },
-          ])
+          setMessages(prev=>mergeMessages(prev,[{ ...newMessage, sender: sender as User }]))
 
           if (newMessage.sender_id !== user?.id) {
             await supabase
@@ -317,6 +327,31 @@ export default function ChatPage() {
     // Проверяем, что есть либо текст, либо изображение
     if ((!messageContent || messageContent === '') && !imageUrl) return
     if (!user || !params.id) return
+    const typed = content === undefined && !imageUrl
+    const sent = typed && unconfirmed.current?.content === messageContent ? unconfirmed.current : null
+    const known = sent?.known || new Set(messages.map((m) => m.id))
+    if (typed) setSendFailed(false)
+    if (sent) {
+      if (checking.current) return
+      checking.current = true
+      try {
+        const { data: recent } = await supabase
+          .from('messages')
+          .select(`
+            *,
+            sender:profiles(id, full_name, avatar_url)
+          `)
+          .eq('chat_id', params.id)
+          .order('created_at', { ascending: false })
+          .limit(MESSAGES_PER_PAGE)
+        if (recent && delivered(recent, sent)) {
+          setMessages((prev) => mergeMessages(prev, (recent as (Message & { sender: User })[]).reverse()))
+          return
+        }
+      } finally {
+        checking.current = false
+      }
+    }
 
     const tempId = `temp-${Date.now()}`
     const optimisticMessage: Message & { sender: User } = {
@@ -354,6 +389,7 @@ export default function ChatPage() {
         .single()
 
       if (error) throw error
+      if (typed) unconfirmed.current = null
 
       // Заменяем временное сообщение на реальное
       if (data) {
@@ -364,11 +400,7 @@ export default function ChatPage() {
           .single()
 
         setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === tempId
-              ? { ...data, sender: sender as User }
-              : msg
-          )
+          mergeMessages(prev.filter(msg=>msg.id!==tempId),[{...data,sender:sender as User}])
         )
       }
 
@@ -397,6 +429,11 @@ export default function ChatPage() {
       console.error('Error sending message:', error)
       // Удаляем оптимистичное сообщение при ошибке
       setMessages((prev) => prev.filter((msg) => msg.id !== tempId))
+      if (typed) {
+        unconfirmed.current = { content: messageContent, sender: user.id, known }
+        setNewMessage((text) => text || messageContent)
+        setSendFailed(true)
+      }
     }
   }
 
@@ -653,8 +690,7 @@ export default function ChatPage() {
             </div>
             {group.items.map((message) => {
               const isOwn = message.sender_id === user.id
-              const linkedProduct = messageProductPath(message.content || '')
-              const visibleText = stripProductPathFromContent(message.content || '')
+              const {path:linkedProduct, label, body:visibleText} = readInquiry(message.content || '')
               const isSystem = !linkedProduct && !isOwn && visibleText && isSystemStyleMessage(visibleText)
 
               if (isSystem) {
@@ -683,9 +719,7 @@ export default function ChatPage() {
                       />
                     </div>
                   )}
-                  {linkedProduct && <Link href={linkedProduct} className="text-xs text-brand-accent underline py-2">
-                    Открыть товар · {linkedProduct.split('/').pop()?.slice(0,8)}
-                  </Link>}
+                  {linkedProduct && <InquiryLink path={linkedProduct} label={label}/>}
                   {visibleText ? (
                     <div
                       className={`px-3 py-2 text-[12px] leading-relaxed rounded-2xl whitespace-pre-wrap break-words ${
@@ -711,6 +745,11 @@ export default function ChatPage() {
         <div ref={messagesEndRef} />
       </div>
 
+      {sendFailed && (
+        <p role="alert" className="bg-white border-t border-[#f0f0f0] px-3.5 py-1.5 text-xs text-red-700 flex-shrink-0">
+          Не удалось отправить. Проверьте связь и повторите отправку.
+        </p>
+      )}
       <div className="bg-white border-t border-[#f0f0f0] px-3.5 py-2 flex items-center gap-2 flex-shrink-0 menu-container relative">
         {showMenu && (
           <div className="absolute bottom-full left-3.5 mb-2 bg-white border border-[#f0f0f0] rounded-xl shadow-lg p-1 min-w-[180px] z-50">

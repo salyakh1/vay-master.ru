@@ -67,9 +67,9 @@ export async function GET(request: NextRequest) {
       50,
       Math.max(1, parseInt(searchParams.get('limit') || String(ITEMS_PER_PAGE), 10))
     )
-    const lat = Number(searchParams.get('lat'))
-    const lng = Number(searchParams.get('lng'))
-    const hasLocation = Number.isFinite(lat) && Number.isFinite(lng)
+    const lat = Number(searchParams.get('lat')?.trim() || NaN)
+    const lng = Number(searchParams.get('lng')?.trim() || NaN)
+    const hasLocation = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat)<=90 && Math.abs(lng)<=180
     const unbounded = searchParams.get('unbounded') === '1'
     const radiusKm = unbounded
       ? Number.POSITIVE_INFINITY

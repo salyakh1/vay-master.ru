@@ -29,6 +29,8 @@ type Props = {
   canReview: boolean
   backHref: string | null
   onMessage: () => void
+  openingChat?: boolean
+  chatError?: string
   onFollow: () => void
   onMap: () => void
   onFollowers: () => void
@@ -232,6 +234,7 @@ export default function PublicStore(p: Props) {
         }
         editAction={
           <>
+            {p.chatError && <span role="alert" className="text-sm text-red-700">{p.chatError}</span>}
             {notice && <span role="status">{notice}</span>}
             {viewer ? (
               <>
@@ -243,9 +246,9 @@ export default function PublicStore(p: Props) {
                     <Phone size={17} />
                   </a>
                 )}
-                <button className="vm-btn ps-message" onClick={p.onMessage}>
+                <button className="vm-btn ps-message" disabled={p.openingChat} onClick={p.onMessage}>
                   <MessageCircle size={16} />
-                  Написать
+                  {p.openingChat ? "Открываем…" : "Написать"}
                 </button>
               </>
             ) : (

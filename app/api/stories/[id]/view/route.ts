@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import {getBearerUser} from '@/lib/api-auth'
 import { createClient } from '@supabase/supabase-js'
 
 const supabaseAdmin = createClient(
@@ -16,27 +16,14 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const body = await request.json()
-    const { viewerId } = body
-
-    if (!viewerId) {
-      return NextResponse.json({ error: 'viewerId is required' }, { status: 400 })
-    }
-
-    const storyId = params.id
-
-    // Проверяем, не просмотрена ли уже история
-    const { data: existingView } = await supabase
-      .from('story_views')
-      .select('id')
-      .eq('story_id', storyId)
-      .eq('viewer_id', viewerId)
-      .maybeSingle()
-
-    if (existingView) {
-      // Уже просмотрена
-      return NextResponse.json({ viewed: true })
-    }
+    const viewer=await getBearerUser(request)
+    if(!viewer)return NextResponse.json({error:'Войдите в аккаунт'},{status:401})
+    const viewerId=viewer.id
+    const storyId=params.id
+    const {data:story,error:lookup}=await supabaseAdmin.from('stories').select('id').eq('id',storyId)
+      .eq('is_active',true).gt('expires_at',new Date().toISOString()).maybeSingle()
+    if(lookup)throw lookup
+    if(!story)return NextResponse.json({error:'История недоступна'},{status:404})
 
     // Создаем просмотр
     const { error } = await supabaseAdmin
@@ -57,6 +44,6 @@ export async function POST(
     return NextResponse.json({ viewed: true })
   } catch (error: any) {
     console.error('Error marking story as viewed:', error)
-    return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: 'Не удалось отметить просмотр' }, { status: 500 })
   }
 }

@@ -152,7 +152,7 @@ export default function StoriesCircle({
           <CreateStory
             userId={currentUser.id}
             onClose={() => setShowCreateStory(false)}
-            onSuccess={handleStoryCreated}
+            searchRole={currentUser.role} onSuccess={handleStoryCreated}
           />
         )}
       </>
@@ -164,7 +164,7 @@ export default function StoriesCircle({
       <CreateStory
         userId={currentUser.id}
         onClose={() => setShowCreateStory(false)}
-        onSuccess={handleStoryCreated}
+        searchRole={currentUser.role} onSuccess={handleStoryCreated}
       />
     ) : null
   }
@@ -280,7 +280,7 @@ export default function StoriesCircle({
         <CreateStory
           userId={currentUser.id}
           onClose={() => setShowCreateStory(false)}
-          onSuccess={handleStoryCreated}
+          searchRole={currentUser.role} onSuccess={handleStoryCreated}
         />
       )}
     </>

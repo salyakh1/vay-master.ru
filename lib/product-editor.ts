@@ -8,6 +8,14 @@ export function parseProduct(b: Record<string, unknown>) {
     description = text(b.description)
   if (!name) throw new Error('Введите название товара')
   if (!description) throw new Error('Добавьте описание товара')
+  const { price, stock_count, in_stock } = parseStock(b)
+  const category_id = b.category_id,
+    subcategory_id = b.subcategory_id
+  if (!uuid(category_id) || !uuid(subcategory_id)) throw new Error('Выберите категорию и подкатегорию')
+  return { name, description, price, stock_count, in_stock, category_id, subcategory_id }
+}
+
+export function parseStock(b: Record<string, unknown>) {
   const raw = numeric(b.price)
   if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d{1,2})?$/.test(raw))
     throw new Error('Укажите цену в рублях, например 1 000,50')
@@ -21,18 +29,7 @@ export function parseProduct(b: Record<string, unknown>) {
   )
     throw new Error('Остаток должен быть целым числом от 0 до 2 147 483 647')
   if (typeof b.in_stock !== 'boolean') throw new Error('Уточните наличие товара')
-  const category_id = b.category_id,
-    subcategory_id = b.subcategory_id
-  if (!uuid(category_id) || !uuid(subcategory_id)) throw new Error('Выберите категорию и подкатегорию')
-  return {
-    name,
-    description,
-    price,
-    stock_count: count ? Number(count) : null,
-    in_stock: b.in_stock,
-    category_id,
-    subcategory_id,
-  }
+  return { price, stock_count: count ? Number(count) : null, in_stock: b.in_stock }
 }
 
 export function checkPair(

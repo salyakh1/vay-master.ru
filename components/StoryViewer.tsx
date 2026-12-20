@@ -1,4 +1,5 @@
 'use client'
+import {storyRequest} from '@/lib/story-client'
 
 import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
@@ -28,6 +29,7 @@ export default function StoryViewer({
   const touchStartX = useRef<number>(0)
   const touchEndX = useRef<number>(0)
 
+  const [videoRatio,ratio]=useState(0)
   const currentUserStories = stories[currentUserIndex]
   // Сортируем истории пользователя по дате (от новых к старым, как в Instagram - самая свежая первая)
   const sortedStories = currentUserStories?.stories
@@ -38,22 +40,11 @@ export default function StoryViewer({
   const currentStory = sortedStories[currentStoryIndex]
   const currentMedia = currentStory?.media[currentMediaIndex]
 
-  // Сбрасываем индекс истории при смене пользователя
-  useEffect(() => {
-    setCurrentStoryIndex(0)
-    setCurrentMediaIndex(0)
-  }, [currentUserIndex])
-
-  // Отмечаем историю как просмотренную
-  useEffect(() => {
-    if (currentStory && currentUserId && !currentStory.viewed_by_user) {
-      fetch(`/api/stories/${currentStory.id}/view`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ viewerId: currentUserId }),
-      }).catch(console.error)
+  useEffect(()=>{
+    if(currentStory?.id && currentUserId && !currentStory.viewed_by_user){
+      storyRequest('/api/stories/'+currentStory.id+'/view',currentUserId,{method:'POST'}).catch(()=>{})
     }
-  }, [currentStory?.id, currentUserId])
+  },[currentStory?.id,currentStory?.viewed_by_user,currentUserId])
 
   // Автопрокрутка медиа
   useEffect(() => {
@@ -67,18 +58,7 @@ export default function StoryViewer({
 
     const isVideo = currentStory.media_type === 'video'
     
-    // Для видео используем событие ended (только если это видео)
-    if (isVideo && videoRef.current) {
-      const handleVideoEnd = () => {
-        goToNextMedia()
-      }
-      videoRef.current.addEventListener('ended', handleVideoEnd)
-      return () => {
-        if (videoRef.current) {
-          videoRef.current.removeEventListener('ended', handleVideoEnd)
-        }
-      }
-    }
+    if(isVideo)return
 
     // Для фото используем интервал (5 секунд на фото)
     const photoDuration = 5000
@@ -207,7 +187,7 @@ export default function StoryViewer({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black flex items-center justify-center"
+      className="fixed inset-0 z-[125] bg-black flex items-center justify-center"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onClick={(e) => {
@@ -252,8 +232,8 @@ export default function StoryViewer({
                         : 'bg-transparent w-0'
                     }`}
                     style={isActive ? {
-                      width: '0%',
-                      animation: 'storyProgress 5s linear forwards'
+                      width: isVideo ? videoRatio+'%' : '0%',
+                      animation: isVideo ? 'none' : 'storyProgress 5s linear forwards'
                     } : isViewed ? {
                       width: '100%'
                     } : {
@@ -290,7 +270,7 @@ export default function StoryViewer({
                 onClose()
                 router.push(`/profile/${currentUserStories.user.id}`)
               }}
-              className="text-white font-semibold hover:underline transition-colors text-left"
+              className="block truncate max-w-[55vw] text-white font-semibold hover:underline transition-colors text-left"
             >
               {currentUserStories.user.full_name}
             </button>
@@ -303,7 +283,7 @@ export default function StoryViewer({
           </div>
         </div>
         <button
-          onClick={onClose}
+          aria-label="Закрыть историю" onClick={e=>{e.stopPropagation();onClose()}}
           className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
         >
           <X size={24} />
@@ -313,7 +293,7 @@ export default function StoryViewer({
       {/* Описание истории (если есть) */}
       {currentStory.description && (
         <div className="absolute bottom-20 left-4 right-4 z-10">
-          <div className="bg-black/60 backdrop-blur-sm rounded-lg px-4 py-3 max-w-md">
+          <div className="max-h-[30dvh] overflow-auto break-words bg-black/60 backdrop-blur-sm rounded-lg px-4 py-3 max-w-md">
             <p className="text-white text-sm leading-relaxed whitespace-pre-wrap">
               {currentStory.description}
             </p>
@@ -321,16 +301,19 @@ export default function StoryViewer({
         </div>
       )}
 
+      {currentUserStories.user.role==='seller'&&<button type="button" className="absolute z-20 bottom-5 rounded-full bg-white text-black text-sm px-5 py-3 font-semibold" onClick={e=>{e.stopPropagation();onClose();router.push('/profile/'+currentUserStories.user.id)}}>Открыть магазин</button>}
       {/* Медиа контент */}
       <div className="w-full h-full flex items-center justify-center">
         {isVideo ? (
-          <video
+          <video key={currentMedia}
             ref={videoRef}
             src={currentMedia}
             className="max-w-full max-h-full object-contain"
             autoPlay
             playsInline
-            onEnded={goToNextMedia}
+            onLoadedMetadata={()=>ratio(0)}
+            onTimeUpdate={e=>{const el=e.currentTarget;if(el.duration>0)ratio(el.currentTime/el.duration*100)}}
+            onEnded={goToNextMedia} onError={goToNextMedia}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
           />
@@ -338,7 +321,7 @@ export default function StoryViewer({
           <div className="relative w-full h-full min-h-[200px]">
             <Image
               src={currentMedia}
-              alt="Story"
+              alt="История" onError={goToNextMedia}
               fill
               sizes="100vw"
               className="object-contain"
@@ -354,7 +337,7 @@ export default function StoryViewer({
           e.stopPropagation()
           goToPreviousMedia()
         }}
-        className="absolute left-4 top-1/2 -translate-y-1/2 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-2 transition-colors hidden md:block"
+        aria-label="Назад" className="absolute left-4 top-1/2 -translate-y-1/2 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-2 transition-colors hidden md:block"
       >
         <ChevronLeft size={32} />
       </button>
@@ -363,7 +346,7 @@ export default function StoryViewer({
           e.stopPropagation()
           goToNextMedia()
         }}
-        className="absolute right-4 top-1/2 -translate-y-1/2 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-2 transition-colors hidden md:block"
+        aria-label="Далее" className="absolute right-4 top-1/2 -translate-y-1/2 text-white/80 hover:text-white hover:bg-white/20 rounded-full p-2 transition-colors hidden md:block"
       >
         <ChevronRight size={32} />
       </button>

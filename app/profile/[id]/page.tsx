@@ -1,4 +1,5 @@
 'use client'
+import {storyRequest} from '@/lib/story-client'
 
 import { useEffect, useState, useRef } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
@@ -52,6 +53,7 @@ import ProfileStrictHeader from '@/components/profile/ProfileStrictHeader'
 import ProfileServicesRow from '@/components/profile/ProfileServicesRow'
 import ProfileServicesSheet, { type PricedServiceItem } from '@/components/profile/ProfileServicesSheet'
 import ProfileReviewsPreview from '@/components/profile/ProfileReviewsPreview'
+import {readInventory} from '@/lib/inventory'
 import PublicStore from '@/components/profile/PublicStore'
 import OwnerProfileView from '@/components/profile/OwnerProfileView'
 import { isServicePriceUnit } from '@/lib/service-price'
@@ -110,13 +112,10 @@ export default function ProfilePage() {
   const [portfolioHasMore, setPortfolioHasMore] = useState(false)
   const [loadingMorePortfolio, setLoadingMorePortfolio] = useState(false)
   const [ownerProductsError, setOwnerProductsError] = useState(false)
-  const [productsPage, setProductsPage] = useState(1)
-  const [productsHasMore, setProductsHasMore] = useState(false)
-  const [loadingMoreProducts, setLoadingMoreProducts] = useState(false)
+  const [inventoryVersion,refreshInventory] = useState(0)
   const portfolioSectionRef = useRef<HTMLDivElement>(null)
   const reviewsSectionRef = useRef<HTMLDivElement>(null)
   const portfolioLoadMoreSentinelRef = useRef<HTMLDivElement>(null)
-  const productsLoadMoreSentinelRef = useRef<HTMLDivElement>(null)
   const PROFILE_ITEMS_PER_PAGE = 12
 
   const profileId = Array.isArray(params.id) ? params.id[0] : params.id
@@ -134,8 +133,6 @@ export default function ProfilePage() {
     setProductsCountReady(false)
     setOwnerProductsError(false)
     setProducts([])
-    setProductsHasMore(false)
-    setProductsPage(1)
     setPortfolioItems([])
     setPortfolioCount(null)
     setMasterReviews([])
@@ -262,17 +259,18 @@ export default function ProfilePage() {
     return () => observer.disconnect()
   }, [portfolioHasMore, loadingMorePortfolio, portfolioPage, portfolioItems.length])
 
-  // Бесконечный скролл: товары продавца
-  useEffect(() => {
-    const el = productsLoadMoreSentinelRef.current
-    if (!el || !productsHasMore || loadingMoreProducts) return
-    const observer = new IntersectionObserver(
-      (entries) => { if (entries[0]?.isIntersecting) loadMoreProducts() },
-      { rootMargin: '300px', threshold: 0 }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [productsHasMore, loadingMoreProducts, productsPage, products.length])
+  useEffect(()=>{
+    if(authLoading || currentUser?.role!=='seller' || profileId!==currentUser.id) return
+    const abort=new AbortController()
+    setOwnerProductsError(false)
+    readInventory(supabase,profileId,abort.signal).then(rows=>{
+      if(abort.signal.aborted)return
+      setProducts(rows)
+      setProductsCount(rows.length)
+      setProductsCountReady(true)
+    }).catch(()=>{if(!abort.signal.aborted)setOwnerProductsError(true)})
+    return ()=>abort.abort()
+  },[authLoading,currentUser,profileId,inventoryVersion])
 
   useEffect(() => {
     if (showFollowModal && profile?.id) fetchFollowList(showFollowModal)
@@ -386,8 +384,6 @@ export default function ProfilePage() {
         if (userData.role === 'master' && profileId) {
           fetchMasterOrdersCount(profileId)
           fetchPortfolio().then(() => fetchMasterReviews(profileId))
-        } else if (userData.role === 'seller' && profileId && currentUser?.id === profileId) {
-          fetchSellerProducts()
         }
       }
       if (typeof requestIdleCallback !== 'undefined') {
@@ -578,13 +574,17 @@ export default function ProfilePage() {
     }
   }
 
+  const [contact, setContact] = useState({ id: '', busy: false, error: '' })
   const handleStartChat = async () => {
-    if (!currentUser || !profile) return
+    if (!currentUser || !profile || currentUser.id === profile.id || contact.busy) return
+    setContact({ id: profile.id, busy: true, error: '' })
 
     try {
       const chatId = await findOrCreateChat(currentUser.id, profile.id)
+      setContact({ id: profile.id, busy: false, error: '' })
       router.push(`/chats/${chatId}`)
     } catch (error) {
+      setContact({ id: profile.id, busy: false, error: 'Не удалось открыть чат. Нажмите «Написать» ещё раз.' })
       console.error('Error starting chat:', error)
     }
   }
@@ -626,56 +626,6 @@ export default function ProfilePage() {
 
   const loadMorePortfolio = () => {
     if (!loadingMorePortfolio && portfolioHasMore) fetchPortfolio(true)
-  }
-
-  const fetchSellerProducts = async (append: boolean = false) => {
-    const profileId = Array.isArray(params.id) ? params.id[0] : params.id
-    if (!profileId) return
-    const owner = currentUser?.id === profileId
-    if (owner) setOwnerProductsError(false)
-    if (append) setLoadingMoreProducts(true)
-    try {
-      const page = append ? productsPage : 1
-      const from = (page - 1) * PROFILE_ITEMS_PER_PAGE
-      const to = from + PROFILE_ITEMS_PER_PAGE - 1
-      const { data, error, count } = await supabase
-        .from('products')
-        .select(`
-          *,
-          seller:profiles(id, full_name, avatar_url, city),
-          category_ref:product_categories(id, name, section)
-        `, { count: 'exact' })
-        .eq('seller_id', profileId)
-        .order('created_at', { ascending: false })
-        .range(from, to)
-      if (error) throw error
-      const list = (data as Product[]) || []
-      if (owner) {
-        setProductsCount(count ?? list.length)
-        setProductsCountReady(true)
-      }
-      setProductsHasMore(list.length === PROFILE_ITEMS_PER_PAGE && (count ?? 0) > page * PROFILE_ITEMS_PER_PAGE)
-      if (append) {
-        setProducts((prev) => [...prev, ...list])
-        setProductsPage((p) => p + 1)
-      } else {
-        setProducts(list)
-        setProductsPage(2)
-      }
-    } catch (error) {
-      console.error('Error fetching products:', error)
-      if (owner) {
-        setOwnerProductsError(true)
-        setProductsHasMore(false)
-      }
-      if (!append) setProducts([])
-    } finally {
-      setLoadingMoreProducts(false)
-    }
-  }
-
-  const loadMoreProducts = () => {
-    if (!loadingMoreProducts && productsHasMore) fetchSellerProducts(true)
   }
 
   const fetchSellerStats = async (sellerId: string) => {
@@ -807,7 +757,7 @@ export default function ProfilePage() {
         userId: userId,
         ...(currentUser?.id && { currentUserId: currentUser.id }),
       })
-      const response = await fetch(`/api/stories?${params.toString()}`)
+      const response = await storyRequest(`/api/stories?${params.toString()}`,currentUser?.id)
       if (!response.ok) throw new Error('Failed to fetch stories')
       const data = await response.json()
       setProfileStories(data.stories || [])
@@ -1038,7 +988,7 @@ export default function ProfilePage() {
               reviewsExpanded={reviewsExpanded}
               reviewsSectionRef={reviewsSectionRef}
               productsError={ownerProductsError}
-              retryProducts={() => void fetchSellerProducts(products.length > 0)}
+              retryProducts={() => refreshInventory(v=>v+1)}
               jumpToItems={searchParams.get('section') === 'items'}
               replyingToReview={replyingToReview}
               onReply={(reviewId) => setReplyingToReview(replyingToReview === reviewId ? null : reviewId)}
@@ -1074,8 +1024,6 @@ export default function ProfilePage() {
               portfolioSectionRef={portfolioSectionRef}
               portfolioLoadMoreRef={portfolioLoadMoreSentinelRef}
               products={products}
-              productsHasMore={productsHasMore}
-              productsLoadMoreRef={productsLoadMoreSentinelRef}
               onFollowers={() => setShowFollowModal('followers')}
               onFollowing={() => setShowFollowModal('following')}
               onOpenServices={() => setShowServicesSheet(true)}
@@ -1112,7 +1060,7 @@ export default function ProfilePage() {
               }
             />
           ) : profile.role === 'seller' ? (
-            <PublicStore key={profile.id+':'+(currentUser?.id||'guest')} profile={profile} viewer={currentUser}
+            <PublicStore openingChat={contact.busy} chatError={contact.id===profile.id ? contact.error : undefined} key={profile.id+':'+(currentUser?.id||'guest')} profile={profile} viewer={currentUser}
               roleLabel={roleLabels[displayRole as keyof typeof roleLabels] || 'Продавец'}
               stories={profileStories} following={isFollowing} working={followLoading}
               followers={followCountsReady ? followersCount : null} onMessage={handleStartChat}

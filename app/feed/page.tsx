@@ -8,8 +8,7 @@ import Navbar from '@/components/Navbar'
 import CompactPageBanner from '@/components/CompactPageBanner'
 import Link from 'next/link'
 import { ArrowLeft } from '@/components/icons'
-import StoriesCircle from '@/components/StoriesCircle'
-import { Story } from '@/lib/supabase'
+import SearchStories from '@/components/search/SearchStories'
 import InstagramGrid, { type InstagramGridItem } from '@/components/feed/InstagramGrid'
 import FeedPostCard from '@/components/feed/FeedPostCard'
 import { captureMark, restoreMark, type Mark } from '@/lib/feed-position'
@@ -64,7 +63,7 @@ export default function FeedPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const [page, setPage] = useState(1)
-  const [stories, setStories] = useState<Story[]>([])
+  const [failedPage,setFailedPage]=useState<number|null>(null)
   const [commentTexts, setCommentTexts] = useState<Record<string, string>>({})
   const [submittingComments, setSubmittingComments] = useState<Record<string, boolean>>({})
   const [feedTab, setFeedTab] = useState<'all' | 'masters' | 'sellers'>('all')
@@ -126,20 +125,6 @@ export default function FeedPage() {
       window.history.replaceState({ ...(window.history.state || {}), vfReader: false }, '', window.location.href)
     }
   }, [feedMode, feedTab])
-
-  useEffect(() => {
-    if (user) {
-      fetchStories()
-    }
-  }, [user])
-
-  useEffect(() => {
-    const handleFocus = () => {
-      if (user) fetchStories()
-    }
-    window.addEventListener('focus', handleFocus)
-    return () => window.removeEventListener('focus', handleFocus)
-  }, [user])
 
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current
@@ -221,6 +206,7 @@ export default function FeedPage() {
 
   const fetchItems = async (pageNum: number = 1, reset: boolean = false) => {
     const gen = ++fetchGenRef.current
+    setFailedPage(null)
     try {
       if (reset) {
         setLoading(true)
@@ -266,25 +252,18 @@ export default function FeedPage() {
         .order('created_at', { ascending: false })
         .range(from, to)
 
-      let productsQuery = supabase
-        .from('products')
-        .select(
-          `
-          *,
-          seller:profiles(id, full_name, avatar_url, role, city, is_pro, pro_until)
-        `,
-          { count: 'exact' }
-        )
-        .eq('in_stock', true)
-        .order('created_at', { ascending: false })
-        .range(from, to)
-
-      if (feedMode === 'following') {
-        portfolioQuery = portfolioQuery.in('master_id', followingIds)
-        productsQuery = productsQuery.in('seller_id', followingIds)
+      if(feedMode==='following')portfolioQuery=portfolioQuery.in('master_id',followingIds)
+      const readProducts=async(active:boolean)=>{
+        let query=supabase.from('products')
+          .select('*,seller:profiles!seller_id!inner(id,full_name,avatar_url,role,city,is_pro,pro_until)',{count:'exact'})
+          .eq('seller.role','seller').eq('in_stock',true).or('stock_count.is.null,stock_count.gt.0')
+        if(active)query=query.eq('is_active',true)
+        if(feedMode==='following')query=query.in('seller_id',followingIds)
+        return await query.order('created_at',{ascending:false}).order('id').range(from,to)
       }
-
-      const [portfolioRes, productsRes] = await Promise.all([portfolioQuery, productsQuery])
+      const [portfolioRes,firstProducts]=await Promise.all([portfolioQuery,readProducts(true)])
+      const productsRes=firstProducts.error?.code==='42703'&&firstProducts.error.message.includes('is_active')?
+        await readProducts(false):firstProducts
       const rangeMiss = (error: { code?: string; message?: string } | null) =>
         !!error && (error.code === 'PGRST103' || /range not satisfiable/i.test(error.message || ''))
       if (portfolioRes.error && !rangeMiss(portfolioRes.error)) throw portfolioRes.error
@@ -369,7 +348,7 @@ export default function FeedPage() {
       setHasMore(portfolioHasMore || productsHasMore)
     } catch (error) {
       console.error('Error fetching feed items:', error)
-      if (gen === fetchGenRef.current) setHasMore(false)
+      if (gen === fetchGenRef.current){setHasMore(false);setFailedPage(pageNum)}
     } finally {
       if (gen === fetchGenRef.current) {
         setLoading(false)
@@ -383,26 +362,6 @@ export default function FeedPage() {
       const nextPage = page + 1
       setPage(nextPage)
       fetchItems(nextPage, false)
-    }
-  }
-
-  const fetchStories = async () => {
-    if (!user) return
-    try {
-      const params = new URLSearchParams({
-        page: 'feed',
-        currentUserId: user.id,
-      })
-      const response = await fetch(`/api/stories?${params.toString()}`)
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}))
-        throw new Error(errorData.error || 'Failed to fetch stories')
-      }
-      const data = await response.json()
-      setStories(data.stories || [])
-    } catch (error) {
-      console.error('Error fetching stories:', error)
-      setStories([])
     }
   }
 
@@ -624,9 +583,6 @@ export default function FeedPage() {
   const showFeedList = feedMode === 'following' || (feedMode === 'explore' && exploreView === 'feed')
   const reading = feedMode === 'explore' && exploreView === 'feed'
   const filterLabel = FEED_TABS.find((tab) => tab.key === feedTab)?.label || 'Все'
-  const showStories =
-    stories.length > 0 || (!!user && (user.role === 'master' || user.role === 'seller'))
-
   const renderFeedList = () => (
     <div className="vf-stream" style={{ paddingBottom: streamPad || undefined }}>
       {filteredItems.map((feedItem) => {
@@ -703,17 +659,7 @@ export default function FeedPage() {
         </nav>
       )}
 
-      {!reading && showStories && (
-        <div className="vf-stories-slot">
-          <StoriesCircle
-            stories={stories}
-            currentUser={user}
-            showCreateButton
-            feedCompact
-            onStoryCreated={fetchStories}
-          />
-        </div>
-      )}
+      {!reading && <SearchStories page="feed" user={user}/>}
 
       {!reading && (
         <nav className="vf-filters" aria-label="Фильтр авторов">
@@ -737,7 +683,9 @@ export default function FeedPage() {
         </div>
       )}
 
-      {filteredItems.length === 0 ? (
+      {failedPage!==null && <div className="vm-story-info" role="alert">Не удалось загрузить публикации
+        <button onClick={()=>void fetchItems(failedPage,failedPage===1)}>Повторить</button></div>}
+      {failedPage!==null&&!filteredItems.length?null:filteredItems.length === 0 ? (
         <div className="vf-center">
           <h2>{feedMode === 'following' ? 'В подписках пока пусто' : 'Пока нет публикаций'}</h2>
           <p>
